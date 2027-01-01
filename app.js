@@ -469,7 +469,14 @@ supabase.auth.onAuthStateChange((event) => {
 if (params.get('reset')) $('passwordModal').classList.remove('hidden');
  
 const { data: { session } } = await supabase.auth.getSession();
-if (!session) location.replace('index.html');
+if (!session) {
+  // Ne jamais renvoyer à l'accueil sans dire pourquoi la connexion a échoué.
+  const back = new URLSearchParams(window.mbLoginReturn.replace(/[#?]/g, '&'));
+  const { error } = await supabase.auth.initialize();
+  const reason = back.get('error_description') || back.get('error') || error?.message
+    || (back.has('access_token') || back.has('code') ? 'session non enregistrée' : '');
+  location.replace(`index.html?${reason ? `echec=${encodeURIComponent(reason)}` : 'connexion=1'}`);
+}
 else {
   user = session.user;
   $('userEmail').textContent = user.email;

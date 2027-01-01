@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tableau de bord — MB Hook Studio</title>
+  <link rel="stylesheet" href="./style.css" />
+  <style>
+    body { background-color: #09090b; color: #f4f4f5; }
+    .glass { background: rgba(24, 24, 27, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); }
+  </style>
+  <script>
+    // À lire avant Supabase, qui efface ensuite ces informations de l'adresse.
+    window.mbLoginReturn = location.hash + location.search;
+  </script>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="MB Hook" />
+</head>
+<body class="antialiased min-h-screen flex flex-col md:flex-row">
+
+  <!-- TOPBAR MOBILE -->
+  <div class="md:hidden flex items-center justify-between px-4 py-3 bg-zinc-950 border-b border-zinc-800 sticky top-0 z-30">
+    <span class="font-bold text-base">MB Hook <span class="text-violet-400">Studio</span></span>
+    <button id="mobileMenuBtn" class="px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-xs">Menu</button>
+  </div>
+
+  <!-- SIDEBAR -->
+  <aside id="sidebar" class="hidden md:flex w-full md:w-64 bg-zinc-950 border-b md:border-b-0 md:border-r border-zinc-800 flex-col justify-between p-4 shrink-0">
+    <div>
+      <div class="hidden md:flex items-center gap-2 font-bold text-lg mb-8 px-2">
+        <img src="/icon.svg" alt="" width="32" height="32" class="w-8 h-8" />
+        <span>MB Hook <span class="text-violet-400">Studio</span></span>
+      </div>
+      <nav class="space-y-1 text-sm">
+        <button data-tab="dashboard" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg bg-violet-600/20 text-violet-300 font-medium">📊 Tableau de bord</button>
+        <button data-tab="studio" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">✨ Studio Anti-Slop</button>
+        <button data-tab="dubbing" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">🎬 Doublage vidéo</button>
+        <button data-tab="ideas" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">📅 10 Idées & Calendrier</button>
+        <button data-tab="voice" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">🎙️ Profil de voix</button>
+        <button data-tab="projects" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">📁 Mes Projets & Stats</button>
+        <button data-tab="keys" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">🔑 Clés API</button>
+      </nav>
+    </div>
+
+    <div class="pt-4 border-t border-zinc-800 space-y-3 mt-4 md:mt-0">
+      <div class="px-2">
+        <p id="userDisplayName" class="text-sm font-semibold text-white truncate">Chargement...</p>
+        <p id="userEmail" class="text-xs text-zinc-500 truncate"></p>
+        <div class="flex flex-wrap gap-1.5 mt-2">
+          <span id="licenseBadge" class="inline-block px-2.5 py-0.5 rounded-full text-xs bg-zinc-800 text-zinc-300">Compte Gratuit</span>
+          <span id="creditsBadge" class="inline-block px-2.5 py-0.5 rounded-full text-xs bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">0 crédit</span>
+        </div>
+        <button id="upgradeBtn" type="button"
+                class="mt-2 block w-full text-center px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+          Voir les offres
+        </button>
+        <button id="portalBtn" type="button" class="hidden mt-2 w-full text-center px-3 py-1.5 rounded-lg bg-zinc-900 border border-zinc-800 text-zinc-300 text-xs">Gérer mon abonnement</button>
+      </div>
+      <button type="button" data-install class="hidden w-full px-3 py-2 rounded-lg bg-violet-600/20 text-violet-300 text-sm">Installer l'application</button>
+      <button id="logoutBtn" class="w-full px-3 py-2 rounded-lg bg-zinc-900 hover:bg-red-950/50 border border-zinc-800 text-zinc-300 text-sm">Se déconnecter</button>
+    </div>
+  </aside>
+
+  <!-- CONTENU -->
+  <main class="flex-1 p-4 sm:p-6 md:p-10 overflow-y-auto">
+    <div class="max-w-5xl mx-auto space-y-6">
+
+      <!-- DASHBOARD -->
+      <section id="tab-dashboard" class="tab-panel space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <h1 class="text-2xl font-bold">Cockpit de production</h1>
+          <div class="flex gap-1 bg-zinc-900 p-1 rounded-xl border border-zinc-800 text-xs self-start">
+            <button data-period="7" class="period-btn px-3 py-1.5 rounded-lg text-zinc-400">7j</button>
+            <button data-period="30" class="period-btn px-3 py-1.5 rounded-lg bg-violet-600 text-white font-medium">30j</button>
+            <button data-period="90" class="period-btn px-3 py-1.5 rounded-lg text-zinc-400">90j</button>
+            <button data-period="all" class="period-btn px-3 py-1.5 rounded-lg text-zinc-400">Tout</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Scripts</p><p id="kpiScripts" class="text-2xl font-extrabold">0</p></div>
+          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Clichés repérés</p><p id="kpiCliches" class="text-2xl font-extrabold text-violet-400">0</p></div>
+          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Temps estimé</p><p id="kpiHours" class="text-2xl font-extrabold text-emerald-400">0 h</p></div>
+          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Rétention moy.</p><p id="kpiRetention" class="text-2xl font-extrabold text-cyan-300">—</p></div>
+        </div>
+        <div class="p-5 rounded-2xl glass space-y-3">
+          <div class="flex justify-between text-xs text-zinc-400"><span>Cadence</span><span id="dashPeriodLabel">30 derniers jours</span></div>
+          <svg id="activityChart" viewBox="0 0 600 180" class="w-full h-44 bg-zinc-950 rounded-xl border border-zinc-800 p-2"></svg>
+        </div>
+      </section>
+
+      <!-- STUDIO -->
+      <section id="tab-studio" class="tab-panel hidden space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h1 class="text-2xl font-bold">Studio Anti-Slop</h1>
+          <span id="trialsText" class="text-xs text-zinc-400"></span>
+        </div>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="p-5 rounded-2xl glass space-y-4 self-start">
+            <label for="rawIdea" class="text-xs text-zinc-400">Idée brute ou script à nettoyer</label>
+            <textarea id="rawIdea" rows="6" maxlength="5000" placeholder="Colle ton idée ou ton brouillon..." class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm"></textarea>
+            <div class="grid grid-cols-2 gap-3">
+              <label class="text-xs text-zinc-400 space-y-1"><span>Niche</span>
+                <input id="niche" list="niches" value="Psychologie" maxlength="100" class="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
+              <datalist id="niches"><option>Psychologie</option><option>Finance</option><option>Tech / IA</option><option>Santé & sport</option><option>Business</option></datalist>
+              <label class="text-xs text-zinc-400 space-y-1"><span>Marché</span>
+                <select id="market" class="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white">
+                  <option value="FR">France (FR)</option><option value="US">États-Unis (EN)</option>
+                  <option value="UK">Royaume-Uni (EN)</option><option value="DE">Allemagne (DE)</option>
+                  <option value="JP">Japon (JA)</option><option value="KR">Corée (KO)</option>
+                  <option value="MX">Mexique (ES)</option><option value="BR">Brésil (PT)</option>
+                </select></label>
+            </div>
+            <button id="generateBtn" class="w-full py-2.5 rounded-lg bg-violet-600 hover:bg-violet-500 font-semibold text-sm disabled:opacity-60">Analyser & Réécrire</button>
+            <p id="studioMsg" role="status" class="text-xs text-zinc-400"></p>
+            <div id="highlightBox" class="hidden p-3 rounded-xl bg-red-950/20 border border-red-500/20 text-xs">
+              <span id="highlightCount" class="font-bold text-red-400"></span>
+              <p id="highlightedText" class="mt-1 text-zinc-300"></p>
+            </div>
+          </div>
+          <div class="p-5 rounded-2xl glass space-y-4">
+            <h2 class="font-semibold">Résultat</h2>
+            <div class="space-y-2">
+              <p class="text-xs text-zinc-400">Choisis ton accroche</p>
+              <div id="hooksList" class="space-y-2 text-sm text-zinc-500">Tes 3 accroches apparaîtront ici.</div>
+            </div>
+            <label for="outputScript" class="block text-xs text-zinc-400">Script (tu peux le modifier)</label>
+            <textarea id="outputScript" rows="11" placeholder="Ton script apparaîtra ici..." class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm"></textarea>
+            <div class="flex flex-wrap gap-2">
+              <button id="copyBtn" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs">Copier</button>
+              <button id="exportTxtBtn" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs">Export .txt</button>
+              <button id="exportSrtBtn" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs">Export .srt</button>
+              <button id="saveProjectBtn" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-semibold">Sauvegarder</button>
+            </div>
+          </div>
+        </div>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="p-5 rounded-2xl glass space-y-3">
+            <h3 class="font-semibold text-sm">Shotlist (plans à filmer)</h3>
+            <div id="shotlistOutput" class="space-y-2 text-xs text-zinc-400">Tes plans apparaîtront ici.</div>
+          </div>
+          <div class="space-y-6">
+            <div class="p-5 rounded-2xl glass space-y-3">
+              <h3 class="font-semibold text-sm">Voix-off</h3>
+              <div class="flex gap-2">
+                <select id="voiceSelect" aria-label="Voix" class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm"><option value="">Chargement des voix...</option></select>
+                <button id="ttsBtn" class="px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-semibold disabled:opacity-60">Générer l'audio</button>
+              </div>
+              <p id="ttsMsg" role="status" class="text-xs text-zinc-400"></p>
+              <audio id="ttsPlayer" controls class="hidden w-full"></audio>
+              <a id="ttsDownload" download="mb-hook-voix-off.mp3" class="hidden text-xs text-violet-400 underline">Télécharger le MP3</a>
+            </div>
+            <div class="p-5 rounded-2xl glass space-y-3">
+              <h3 class="font-semibold text-sm">B-rolls (Pexels)</h3>
+              <div class="flex gap-2">
+                <input id="pexelsQuery" type="text" aria-label="Recherche" placeholder="Ex : city night" class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm" />
+                <button id="searchPexelsBtn" class="px-3 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-medium">Chercher</button>
+              </div>
+              <div id="pexelsResults" class="grid grid-cols-4 gap-2 text-xs text-zinc-400"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DOUBLAGE -->
+      <section id="tab-dubbing" class="tab-panel hidden space-y-6">
+        <h1 class="text-2xl font-bold">Doublage vidéo</h1>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="p-5 rounded-2xl glass space-y-4 self-start">
+            <div class="flex justify-between text-xs text-zinc-400">
+              <span>300 crédits / minute / langue</span>
+              <span id="dubbingBalanceText" class="text-cyan-300 font-semibold"></span>
+            </div>
+            <label class="block text-xs text-zinc-400 space-y-1"><span>Ta vidéo (MP4 ou MOV, 5 min et 50 Mo maximum)</span>
+              <input id="dubFile" type="file" accept="video/mp4,video/quicktime,.mp4,.mov" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm" /></label>
+            <fieldset class="space-y-2">
+              <legend class="text-xs text-zinc-400 mb-1">Langues</legend>
+              <div id="dubLangs" class="flex flex-wrap gap-2"></div>
+            </fieldset>
+            <label class="block text-xs text-zinc-400 space-y-1"><span>Effacer les anciens sous-titres</span>
+              <select id="dubErase" class="w-full px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white">
+                <option value="">Ma vidéo n'en a pas</option><option value="bas">Oui, en bas de l'image</option>
+                <option value="milieu">Oui, au milieu de l'image</option><option value="haut">Oui, en haut de l'image</option>
+              </select></label>
+            <div class="p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex justify-between text-sm">
+              <span>Coût</span><strong id="dubCost">—</strong>
+            </div>
+            <label class="flex gap-2 text-xs text-zinc-400"><input id="dubRights" type="checkbox" class="accent-violet-500" />
+              <span>Cette vidéo et les voix qu'on y entend sont à moi, ou j'ai l'autorisation de les utiliser.</span></label>
+            <button id="dubBtn" class="w-full py-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-sm font-semibold disabled:opacity-60">Lancer le doublage</button>
+            <p id="dubStatus" role="status" class="text-xs text-zinc-400"></p>
+          </div>
+          <div class="p-5 rounded-2xl glass space-y-3">
+            <h2 class="font-semibold">Mes vidéos doublées</h2>
+            <p class="text-xs text-zinc-500">Télécharge tes vidéos dans les 7 jours. Le travail avance quand cette page est ouverte.</p>
+            <div id="dubList" class="space-y-3 text-sm text-zinc-400"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- IDÉES -->
+      <section id="tab-ideas" class="tab-panel hidden space-y-4">
+        <h1 class="text-2xl font-bold">10 Idées & Calendrier</h1>
+        <div class="p-5 rounded-2xl glass flex flex-col sm:flex-row gap-3">
+          <input id="batchNiche" type="text" placeholder="Ton thème, ex : psychologie du quotidien" maxlength="100" aria-label="Thème" class="flex-1 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm" />
+          <input id="batchStartDate" type="date" aria-label="Date de départ" class="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm" />
+          <button id="generateBatchBtn" class="px-4 py-2 rounded-lg bg-violet-600 text-sm font-semibold">Générer</button>
+        </div>
+        <p id="ideasMsg" role="status" class="text-xs text-zinc-400"></p>
+        <div id="calendarList" class="space-y-2 text-sm text-zinc-400"></div>
+      </section>
+
+      <!-- PROFIL DE VOIX -->
+      <section id="tab-voice" class="tab-panel hidden space-y-4">
+        <h1 class="text-2xl font-bold">Profil de voix (Style DNA)</h1>
+        <p class="text-sm text-zinc-400">Colle 2 ou 3 scripts que tu as écrits. Le studio imitera ton ton et ton rythme.</p>
+        <textarea id="voiceSamples" rows="9" maxlength="6000" aria-label="Exemples de textes" class="w-full p-4 rounded-2xl bg-zinc-950 border border-zinc-800 text-sm"></textarea>
+        <button id="saveVoiceBtn" class="px-5 py-2.5 rounded-lg bg-violet-600 text-sm font-semibold">Enregistrer</button>
+      </section>
+
+      <!-- PROJETS -->
+      <section id="tab-projects" class="tab-panel hidden space-y-4">
+        <h1 class="text-2xl font-bold">Mes Projets & Stats</h1>
+        <p class="text-sm text-zinc-400">Note la rétention de tes vidéos publiées pour suivre ta moyenne.</p>
+        <div id="projectsList" class="space-y-3 text-sm text-zinc-400"></div>
+      </section>
+
+      <!-- CLÉS API -->
+      <section id="tab-keys" class="tab-panel hidden space-y-4 max-w-xl">
+        <h1 class="text-2xl font-bold">Clés API</h1>
+        <p class="text-sm text-zinc-400">Facultatif. Avec tes propres clés, tu paies directement chaque service et tes crédits ne sont pas utilisés. Elles sont gardées dans ce navigateur, et transmises au serveur seulement pendant une demande.</p>
+        <div class="p-5 rounded-2xl glass space-y-3 text-xs text-zinc-400">
+          <label class="block space-y-1"><span>Gemini (textes)</span><input id="keyGemini" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
+          <label class="block space-y-1"><span>Pexels (B-rolls)</span><input id="keyPexels" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
+          <label class="block space-y-1"><span>ElevenLabs (voix-off)</span><input id="keyEleven" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
+          <label class="block space-y-1"><span>UnmarkAI (doublage, licence à vie)</span><input id="keyDubbing" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
+          <button id="saveKeysBtn" class="px-4 py-2 rounded-lg bg-violet-600 text-sm font-semibold text-white">Enregistrer</button>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- NOUVEAU MOT DE PASSE -->
+  <div id="passwordModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">
+    <form id="passwordForm" class="w-full max-w-md rounded-2xl bg-zinc-950 border border-zinc-800 p-6 space-y-4">
+      <h3 class="text-lg font-bold">Choisis un nouveau mot de passe</h3>
+      <input id="newPassword" type="password" required minlength="6" autocomplete="new-password" aria-label="Nouveau mot de passe" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-900 border border-zinc-800 text-sm" />
+      <button class="w-full py-2.5 rounded-lg bg-violet-600 text-sm font-semibold">Enregistrer</button>
+    </form>
+  </div>
+  <div id="toast" role="status" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl bg-zinc-800 border border-zinc-700 text-sm shadow-xl"></div>
+
+  <script type="module" src="./app.js"></script>
+  <script type="module" src="./install.js"></script>
+</body>
+</html>

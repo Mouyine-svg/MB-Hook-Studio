@@ -590,9 +590,19 @@
       const studioBtn = document.getElementById('openSignupBtn');
       studioBtn.textContent = 'Mon studio';
       document.getElementById('openLoginBtn').classList.add('hidden');
-    } else if (/error_description=|error=/.test(back)) {
-      await openAuth('login');
-      document.getElementById('authMsg').textContent = 'La connexion n’a pas abouti. Réessaie.';
+    } else {
+      const params = new URLSearchParams(back.replace(/[#?]/g, '&'));
+      const { error } = await supabase.auth.initialize();
+      const reason = params.get('echec') || params.get('error_description') || params.get('error') || error?.message
+        || (params.has('access_token') || params.has('code') ? 'session non enregistrée' : '');
+      if (reason) {
+        await openAuth('login');
+        const msg = document.getElementById('authMsg');
+        msg.textContent = `La connexion n’a pas abouti. Réessaie, ou connecte-toi avec ton e-mail. Détail : ${reason.slice(0, 200)}`;
+        msg.className = 'text-xs text-red-400';
+      } else if (params.has('connexion')) {
+        openAuth(localStorage.getItem('mb_pending_plan') ? 'signup' : 'login');
+      }
     }
  
     async function startCheckout(plan) {

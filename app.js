@@ -1,5 +1,5 @@
 import { supabase, callFunction } from './supabaseClient.js';
-
+ 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 const CLICHES = [
@@ -13,7 +13,7 @@ const MARKET_LANG = { FR: 'fr', US: 'en', UK: 'en', DE: 'de', JP: 'ja', KR: 'ko'
 const KEYS = { key_gemini: 'keyGemini', key_pexels: 'keyPexels', key_eleven: 'keyEleven', key_dubbing: 'keyDubbing' };
 const DUB_MAX_SECONDS = 300;
 const DUB_MAX_BYTES = 50 * 1024 * 1024;
-
+ 
 let user = null;
 let profile = { license_tier: 'free', credits: 0, free_generations_used: 0 };
 let projects = [];
@@ -23,11 +23,11 @@ let current = { raw: '', hooks: [], cta: '', cliches: 0 };
 let hookIndex = 0;
 let dubSeconds = 0;
 let dubTimer = null;
-
+ 
 const isPaid = () => profile.license_tier !== 'free';
 const getKey = (name) => localStorage.getItem(`mb_${user.id}_${name}`) || '';
 const fmt = (n) => Number(n).toLocaleString('fr-FR');
-
+ 
 function toast(text) {
   $('toast').textContent = text;
   $('toast').classList.remove('hidden');
@@ -37,6 +37,12 @@ function toast(text) {
 function say(id, text, kind = '') {
   $(id).textContent = text;
   $(id).className = `text-xs ${{ error: 'text-red-400', ok: 'text-emerald-400' }[kind] || 'text-zinc-400'}`;
+}
+/** Explique quoi faire quand le solde ne suffit pas. */
+function creditHelp(cost, keyName) {
+  if (profile.license_tier === 'lifetime') return `Avec la licence à vie, ajoute ta clé ${keyName} dans « Clés API » pour utiliser cette fonction.`;
+  if (!isPaid()) return 'Ton compte gratuit n’a pas de crédits. Clique sur « Voir les offres » pour en recevoir chaque mois.';
+  return `Il faut ${fmt(cost)} crédits et il t’en reste ${fmt(profile.credits)}. Ton solde remonte au prochain paiement de ton offre.`;
 }
 /** Bloque le bouton pendant une action, pour éviter les doubles clics. */
 async function busy(button, label, action) {
@@ -53,10 +59,10 @@ function download(name, content) {
 }
 function requirePaid(what) {
   if (isPaid()) return true;
-  toast(`${what} : réservé aux offres payantes.`);
+  toast(`${what} : réservé aux offres payantes. Clique sur « Voir les offres ».`);
   return false;
 }
-
+ 
 // Navigation -----------------------------------------------------------------
 function switchTab(tab) {
   document.querySelectorAll('.tab-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `tab-${tab}`));
@@ -69,7 +75,7 @@ function switchTab(tab) {
 }
 document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 $('mobileMenuBtn').addEventListener('click', () => $('sidebar').classList.toggle('hidden'));
-
+ 
 function renderAccount() {
   const credits = `${fmt(profile.credits)} crédit${profile.credits > 1 ? 's' : ''}`;
   $('creditsBadge').textContent = credits;
@@ -94,7 +100,7 @@ $('portalBtn').addEventListener('click', () => busy($('portalBtn'), 'Ouverture..
   try { location.href = (await callFunction('create-checkout-session', { action: 'portal' })).url; }
   catch (e) { toast(e.message); }
 }));
-
+ 
 // Tableau de bord --------------------------------------------------------------
 function renderDashboard() {
   const DAY = 86400000;
@@ -109,7 +115,7 @@ function renderDashboard() {
   $('kpiHours').textContent = `${(items.length * 0.5).toLocaleString('fr-FR')} h`;
   $('kpiRetention').textContent = rated.length ? `${Math.round(rated.reduce((a, p) => a + Number(p.retention), 0) / rated.length)} %` : '—';
   $('dashPeriodLabel').textContent = period === 'all' ? 'Tout l’historique' : `${days} derniers jours`;
-
+ 
   const count = Math.min(days, 8);
   const buckets = Array(count).fill(0);
   items.forEach((p) => { buckets[Math.min(count - 1, Math.floor((new Date(p.created_at).getTime() - start) / (days * DAY) * count))]++; });
@@ -131,7 +137,7 @@ document.querySelectorAll('.period-btn').forEach((btn) => btn.addEventListener('
   });
   renderDashboard();
 }));
-
+ 
 // Studio -----------------------------------------------------------------------
 function detectCliches(text) {
   const pattern = CLICHES.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]").replace(/ /g, '[\\s-]+')).join('|');
@@ -199,7 +205,7 @@ $('copyBtn').addEventListener('click', async () => {
   catch { toast('Copie refusée par le navigateur.'); }
 });
 $('exportTxtBtn').addEventListener('click', () => { if (needScript()) download('mb-hook-script.txt', spokenLines().join('\n')); });
-
+ 
 const srtTime = (sec) => {
   const ms = Math.round(sec * 1000);
   const p = (n, l = 2) => String(n).padStart(l, '0');
@@ -229,7 +235,7 @@ $('saveProjectBtn').addEventListener('click', () => busy($('saveProjectBtn'), 'S
   toast('Projet sauvegardé.');
   await loadProjects();
 }));
-
+ 
 // B-rolls
 async function searchPexels(query) {
   if (!requirePaid('B-rolls')) return;
@@ -250,7 +256,7 @@ $('shotlistOutput').addEventListener('click', (e) => {
   const button = e.target.closest('[data-broll]');
   if (button) { $('pexelsQuery').value = button.dataset.broll; searchPexels(button.dataset.broll); }
 });
-
+ 
 // Voix-off
 async function loadVoices() {
   const select = $('voiceSelect');
@@ -274,10 +280,10 @@ $('ttsBtn').addEventListener('click', () => busy($('ttsBtn'), 'Création...', as
     $('ttsPlayer').classList.remove('hidden');
     $('ttsDownload').classList.remove('hidden');
     say('ttsMsg', 'Voix-off prête.', 'ok');
-  } catch (e) { say('ttsMsg', e.message, 'error'); }
+  } catch (e) { say('ttsMsg', e.message.startsWith('Crédits insuffisants') ? creditHelp(50, 'ElevenLabs') : e.message, 'error'); }
   await loadProfile().catch(console.error);
 }));
-
+ 
 // Doublage -----------------------------------------------------------------------
 $('dubLangs').innerHTML = Object.entries(LANGS).map(([code, name]) => `<label class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs flex items-center gap-2">
   <input type="checkbox" value="${code}" class="accent-violet-500" />${name}</label>`).join('');
@@ -315,7 +321,7 @@ $('dubBtn').addEventListener('click', () => busy($('dubBtn'), 'Envoi de la vidé
   if (!file || !dubSeconds) return say('dubStatus', 'Choisis une vidéo valide.', 'error');
   if (!languages.length) return say('dubStatus', 'Choisis au moins une langue.', 'error');
   if (!$('dubRights').checked) return say('dubStatus', 'Confirme que tu as le droit d’utiliser cette vidéo.', 'error');
-  if (!usesOwnDubbing() && dubMinutes() * 300 * languages.length > profile.credits) return say('dubStatus', 'Crédits insuffisants pour cette vidéo.', 'error');
+  if (!usesOwnDubbing() && dubMinutes() * 300 * languages.length > profile.credits) return say('dubStatus', creditHelp(dubMinutes() * 300 * languages.length, 'UnmarkAI'), 'error');
   try {
     const mov = /\.mov$/i.test(file.name);
     const path = `${user.id}/${crypto.randomUUID()}.${mov ? 'mov' : 'mp4'}`;
@@ -332,7 +338,7 @@ $('dubBtn').addEventListener('click', () => busy($('dubBtn'), 'Envoi de la vidé
   } catch (e) { say('dubStatus', e.message, 'error'); }
   await refreshDubbing();
 }));
-
+ 
 const STAGES = { new: 'Préparation', importing: 'Préparation', erasing: 'Effacement des sous-titres', reimporting: 'Préparation du doublage', translating: 'Doublage' };
 async function refreshDubbing() {
   clearTimeout(dubTimer);
@@ -361,7 +367,7 @@ $('dubList').addEventListener('click', async (e) => {
     if (tab) { tab.opener = null; tab.location.href = url; } else location.href = url;
   } catch (err) { tab?.close(); toast(err.message); }
 });
-
+ 
 // Idées ---------------------------------------------------------------------------
 function renderCalendar() {
   $('calendarList').innerHTML = calendar.map((i, n) => `<div class="p-3 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center gap-3">
@@ -388,7 +394,7 @@ $('calendarList').addEventListener('click', (e) => {
   resetStudio(calendar[Number(button.dataset.openIdea)].title);
   switchTab('studio');
 });
-
+ 
 // Projets ---------------------------------------------------------------------------
 async function loadProjects() {
   const { data, error } = await supabase.from('projects').select('*').order('created_at', { ascending: false });
@@ -430,7 +436,7 @@ $('projectsList').addEventListener('click', async (e) => {
   toast(b.dataset.delete ? 'Projet supprimé.' : 'Rétention enregistrée.');
   await loadProjects();
 });
-
+ 
 // Réglages -----------------------------------------------------------------------------
 $('saveVoiceBtn').addEventListener('click', async () => {
   const { error } = await supabase.from('profiles').update({ voice_samples: $('voiceSamples').value }).eq('id', user.id);
@@ -454,14 +460,14 @@ $('passwordForm').addEventListener('submit', async (e) => {
   $('passwordModal').classList.add('hidden');
   toast('Mot de passe changé.');
 });
-
+ 
 // Démarrage --------------------------------------------------------------------------------
 const params = new URLSearchParams(location.search);
 supabase.auth.onAuthStateChange((event) => {
   if (event === 'PASSWORD_RECOVERY') $('passwordModal').classList.remove('hidden');
 });
 if (params.get('reset')) $('passwordModal').classList.remove('hidden');
-
+ 
 const { data: { session } } = await supabase.auth.getSession();
 if (!session) location.replace('index.html');
 else {
@@ -470,7 +476,7 @@ else {
   $('userDisplayName').textContent = user.email.split('@')[0];
   for (const [name, id] of Object.entries(KEYS)) $(id).value = getKey(name);
   $('batchStartDate').value = new Date().toISOString().slice(0, 10);
-
+ 
   await supabase.rpc('claim_pending_license');
   try { await loadProfile(); } catch (e) { console.error(e); toast('Ton compte n’a pas pu être chargé. Recharge la page.'); }
   $('voiceSamples').value = profile.voice_samples || '';
@@ -479,7 +485,7 @@ else {
   await loadProjects();
   switchTab(projects.length ? 'dashboard' : 'studio');
   loadVoices();
-
+ 
   // Offre choisie avant l'inscription : on reprend le paiement.
   const plan = localStorage.getItem('mb_pending_plan');
   localStorage.removeItem('mb_pending_plan');
@@ -492,3 +498,4 @@ else {
     try { location.href = (await callFunction('create-checkout-session', { plan })).url; } catch (e) { toast(e.message); }
   }
 }
+ 

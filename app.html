@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="./style.css" />
   <style>
     body { background-color: #09090b; color: #f4f4f5; }
+    #coachDialog::backdrop { background: rgba(0, 0, 0, 0.8); }
+    #coachQuestion:focus { outline: none; }
     .glass { background: rgba(24, 24, 27, 0.75); border: 1px solid rgba(255, 255, 255, 0.08); }
   </style>
   <script>
@@ -38,6 +40,7 @@
       </div>
       <nav class="space-y-1 text-sm">
         <button data-tab="dashboard" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg bg-violet-600/20 text-violet-300 font-medium">📊 Tableau de bord</button>
+        <button data-tab="coach" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">🧭 Mon analyse</button>
         <button data-tab="studio" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">✨ Studio Anti-Slop</button>
         <button data-tab="dubbing" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">🎬 Doublage vidéo</button>
         <button data-tab="ideas" class="nav-btn w-full text-left px-3 py-2.5 rounded-lg text-zinc-400 hover:bg-zinc-900 hover:text-white">📅 10 Idées & Calendrier</button>
@@ -82,6 +85,10 @@
           </div>
         </div>
         <p id="statsNotice" role="status" class="hidden p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">Certains chiffres n’ont pas pu être chargés. Recharge la page dans un instant.</p>
+        <div id="coachCard" class="hidden p-4 rounded-2xl border border-violet-500/40 bg-violet-600/20 flex flex-wrap items-center justify-between gap-3 text-sm">
+          <p id="coachCardText" class="flex-1" style="min-width:200px"></p>
+          <button id="coachCardBtn" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-semibold"></button>
+        </div>
         <div class="grid md:grid-cols-2 gap-4">
           <div class="p-5 rounded-2xl glass space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -132,6 +139,12 @@
             <div id="bestHooks" class="space-y-2 text-sm"></div>
           </div>
         </div>
+      </section>
+
+      <!-- ANALYSE -->
+      <section id="tab-coach" class="tab-panel hidden space-y-6">
+        <h1 class="text-2xl font-bold">Mon analyse</h1>
+        <div id="coachContent" class="space-y-6"><p class="text-sm text-zinc-400">L’analyse n’a pas pu être chargée. Recharge la page.</p></div>
       </section>
 
       <!-- STUDIO -->
@@ -316,6 +329,22 @@
 
     </div>
   </main>
+
+  <!-- QUESTIONNAIRE -->
+  <dialog id="coachDialog" aria-labelledby="coachQuestion" class="w-full max-w-lg rounded-2xl bg-zinc-950 border border-zinc-800 text-white" style="margin:auto;max-width:min(32rem,calc(100vw - 2rem))">
+    <div class="p-5 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between gap-3 text-xs text-zinc-400">
+        <span id="coachStep"></span>
+        <button id="coachLater" type="button" class="underline hover:text-white">Plus tard</button>
+      </div>
+      <div class="w-full rounded-full bg-zinc-800 overflow-hidden" style="height:6px"><div id="coachBar" class="bg-violet-600" style="height:6px;width:0"></div></div>
+      <p id="coachIntro" class="text-sm text-zinc-300">Faisons le point sur ton rythme. En une minute, tu reçois ton analyse et un plan sur 7 jours. Aucun essai n’est utilisé.</p>
+      <h2 id="coachQuestion" tabindex="-1" class="text-lg font-bold"></h2>
+      <div id="coachOptions" class="space-y-2"></div>
+      <div id="coachError" role="alert" class="hidden text-sm text-red-300">Tes réponses n’ont pas pu être enregistrées. <button id="coachRetry" type="button" class="underline">Réessayer</button></div>
+      <button id="coachBack" type="button" class="hidden text-sm text-zinc-400 underline">Question précédente</button>
+    </div>
+  </dialog>
 
   <!-- NOUVEAU MOT DE PASSE -->
   <div id="passwordModal" class="hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4">

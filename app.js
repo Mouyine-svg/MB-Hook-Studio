@@ -27,6 +27,7 @@ let current = { raw: '', hooks: [], reviews: [], cta: '', cliches: 0 };
 let hookIndex = 0;
 let dubSeconds = 0;
 let dubTimer = null;
+let coach = null; // questionnaire et analyse, chargés au démarrage
 
 const isPaid = () => profile.license_tier !== 'free';
 const getKey = (name) => localStorage.getItem(`mb_${user.id}_${name}`) || '';
@@ -86,6 +87,7 @@ function switchTab(tab) {
   });
   if (window.innerWidth < 768) $('sidebar').classList.add('hidden');
   if (tab === 'dashboard') loadStats();
+  if (tab === 'coach') coach?.open();
   if (tab === 'dubbing') refreshDubbing(); else clearTimeout(dubTimer);
 }
 document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -253,6 +255,7 @@ function renderDashboard() {
   $('dashPeriodLabel').textContent = period === 'all' ? 'Tout l’historique' : `${days} derniers jours`;
   $('statsNotice').classList.toggle('hidden', !statsMissing);
   renderGoal(videos);
+  coach?.refresh();
 
   // Une unité du graphique = un pixel : les textes restent lisibles sur téléphone.
   $('scoreChart').classList.toggle('hidden', !notes.length);
@@ -832,6 +835,14 @@ else {
   calendar = Array.isArray(profile.calendar_items) ? profile.calendar_items : [];
   renderCalendar();
   await loadProjects();
+  // Sans ce fichier ou sans la mise à jour de la base, le reste du site marche quand même.
+  try {
+    coach = await (await import('./coach.js')).initCoach({
+      supabase, userId: user.id, toast, switchTab, loadStats,
+      data: () => ({ projects, activity, dubs, goal: weeklyGoal, free: !isPaid(), trials: 3 - profile.free_generations_used }),
+      setGoal: (n) => { weeklyGoal = n; },
+    });
+  } catch (e) { console.error(e); }
   switchTab(projects.length ? 'dashboard' : 'studio');
   loadVoices();
 
@@ -845,5 +856,7 @@ else {
     loadVoices();
   } else if (plan) {
     try { location.href = (await callFunction('create-checkout-session', { plan })).url; } catch (e) { toast(e.message); }
+  } else if ($('passwordModal').classList.contains('hidden')) {
+    coach?.welcome(); // première connexion
   }
 }

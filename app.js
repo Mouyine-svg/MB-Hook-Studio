@@ -164,6 +164,7 @@ function renderHooks() {
   $('hooksList').innerHTML = current.hooks.map((h, i) => `<button data-hook="${i}" aria-pressed="${i === hookIndex}"
     class="block w-full text-left p-3 rounded-xl border ${i === hookIndex ? 'border-violet-500 bg-violet-600/20 text-white' : 'border-zinc-800 bg-zinc-950 text-zinc-300'}">${esc(h)}</button>`).join('')
     || 'Tes 3 accroches apparaîtront ici.';
+  updateVideoCard();
 }
 $('hooksList').addEventListener('click', (e) => {
   const button = e.target.closest('[data-hook]');
@@ -295,9 +296,101 @@ $('ttsBtn').addEventListener('click', () => busy($('ttsBtn'), 'Création...', as
     $('ttsPlayer').classList.remove('hidden');
     $('ttsDownload').classList.remove('hidden');
     say('ttsMsg', 'Voix-off prête.', 'ok');
+    voicePaid = voiceId();
+    updateVideoCard();
   } catch (e) { say('ttsMsg', e.message.startsWith('Crédits insuffisants') ? creditHelp(50, 'ElevenLabs') : e.message, 'error'); }
   await loadProfile().catch(console.error);
 }));
+
+// Vidéo animée ---------------------------------------------------------------------
+const VIDEO_COST = 50;
+const VOICE_COST = 50;
+let videoUrl = '';
+let videoBlob = null;
+let voicePaid = ''; // dernière voix-off payée : la refaire ne coûte rien
+const videoText = () => spokenLines().join('\n');
+const videoLang = () => MARKET_LANG[$('market').value] || 'fr';
+const voiceId = () => `${$('voiceSelect').value}:${videoText()}`;
+/** Les derniers dessins sont gardés dans ce navigateur, pour refaire le montage sans repayer. */
+function savedScenes() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(`mb_${user.id}_video`) || 'null');
+    return saved?.text === videoText() ? saved.plan : null;
+  } catch { return null; }
+}
+function videoPrice(redraw) {
+  const scenes = (savedScenes() && !redraw) || getKey('key_gemini') ? 0 : VIDEO_COST;
+  const voice = $('videoSound').value === 'none' || getKey('key_eleven') || voicePaid === voiceId() ? 0 : VOICE_COST;
+  return scenes + voice;
+}
+function updateVideoCard() {
+  const ready = Boolean(user && spokenLines().length);
+  const price = ready ? videoPrice(false) : 0;
+  $('videoCost').textContent = !ready ? '' : price ? `${fmt(price)} crédits maximum` : '0 crédit';
+  $('videoRedrawBtn').classList.toggle('hidden', !ready || !savedScenes());
+  $('videoRedrawBtn').textContent = user && getKey('key_gemini') ? 'Changer les dessins' : `Changer les dessins (${VIDEO_COST} crédits)`;
+}
+function videoProgress(ratio) {
+  $('videoBar').classList.toggle('hidden', ratio === null);
+  $('videoBar').firstElementChild.style.width = `${Math.round((ratio || 0) * 100)}%`;
+}
+async function makeVideo(redraw) {
+  if (!needScript() || !requirePaid('Vidéo animée')) return;
+  const text = videoText();
+  const lines = spokenLines();
+  const withVoice = $('videoSound').value === 'voice';
+  if (text.length > 1500) return say('videoMsg', 'Ton script est trop long : 1 500 caractères maximum.', 'error');
+  if (withVoice && !$('voiceSelect').value) return say('videoMsg', 'Choisis une voix, ou sélectionne « Sans voix ».', 'error');
+  const price = videoPrice(redraw);
+  if (price > profile.credits) return say('videoMsg', creditHelp(price, [!getKey('key_gemini') && 'Gemini', withVoice && !getKey('key_eleven') && 'ElevenLabs'].filter(Boolean).join(' et ta clé ')), 'error');
+  // Un script modifié pendant le travail ne doit pas se mélanger à cette vidéo.
+  const lang = videoLang();
+  const id = voiceId();
+  const captions = $('videoCaptions').checked;
+  try {
+    let voice = null;
+    if (withVoice) {
+      say('videoMsg', 'Étape 1 sur 3 : préparation de la voix-off...');
+      const r = await callFunction('tts-generate', { text, voice_id: $('voiceSelect').value, elevenKey: getKey('key_eleven'), timed: true });
+      if (!r?.audio) throw new Error('La voix-off n’est pas encore prête pour la vidéo : la fonction tts-generate doit être mise à jour.');
+      voice = { audio: Uint8Array.from(atob(r.audio), (c) => c.charCodeAt(0)).buffer, timing: r.timing };
+      voicePaid = id;
+    }
+    let plan = redraw ? null : savedScenes();
+    if (!plan) {
+      say('videoMsg', 'Étape 2 sur 3 : dessin des scènes. Cela peut prendre 2 minutes, garde cette page ouverte.');
+      plan = await callFunction('video-create', { lines, geminiKey: getKey('key_gemini') });
+      try { localStorage.setItem(`mb_${user.id}_video`, JSON.stringify({ text, plan })); } catch (e) { console.error(e); }
+    }
+    say('videoMsg', 'Étape 3 sur 3 : montage de la vidéo. Garde cette page au premier plan.');
+    videoProgress(0);
+    const { renderVideo } = await import('./video.js');
+    videoBlob = await renderVideo({ plan, lines, lang, voice, captions, onProgress: videoProgress });
+    if (videoUrl) URL.revokeObjectURL(videoUrl);
+    videoUrl = URL.createObjectURL(videoBlob);
+    $('videoPlayer').src = videoUrl;
+    $('videoDownload').href = videoUrl;
+    $('videoPlayer').classList.remove('hidden');
+    $('videoDownload').classList.remove('hidden');
+    say('videoMsg', `Vidéo prête. Télécharge-la avant de quitter la page.${withVoice ? ' La voix est générée par IA : indique-le quand tu publies.' : ''}`, 'ok');
+  } catch (e) {
+    console.error(e);
+    say('videoMsg', e.message, 'error');
+  }
+  videoProgress(null);
+  await loadProfile().catch(console.error);
+}
+for (const [id, redraw] of [['videoBtn', false], ['videoRedrawBtn', true]]) {
+  $(id).addEventListener('click', () => {
+    const other = $(redraw ? 'videoBtn' : 'videoRedrawBtn');
+    other.disabled = true;
+    return busy($(id), 'Création en cours...', () => makeVideo(redraw)).finally(() => { other.disabled = false; updateVideoCard(); });
+  });
+}
+$('videoDownload').addEventListener('click', (e) => {
+  if (videoBlob && shareFile('mb-hook-video.mp4', videoBlob)) e.preventDefault();
+});
+for (const id of ['outputScript', 'videoSound', 'voiceSelect']) $(id).addEventListener('input', updateVideoCard);
 
 // Doublage -----------------------------------------------------------------------
 $('dubLangs').innerHTML = Object.entries(LANGS).map(([code, name]) => `<label class="px-3 py-1.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs flex items-center gap-2">
@@ -440,6 +533,7 @@ $('projectsList').addEventListener('click', async (e) => {
     resetStudio(p.raw_idea || '');
     current.cliches = p.cliches_removed || 0;
     $('outputScript').value = p.script_after || '';
+    updateVideoCard();
     $('niche').value = p.niche || '';
     if (MARKET_LANG[p.target_market]) $('market').value = p.target_market;
     return switchTab('studio');
@@ -468,10 +562,12 @@ $('saveKeysBtn').addEventListener('click', () => {
   for (const [name, id] of Object.entries(KEYS)) localStorage.setItem(`mb_${user.id}_${name}`, $(id).value.trim());
   toast('Clés enregistrées dans ce navigateur.');
   updateDubCost();
+  updateVideoCard();
   loadVoices();
 });
 $('logoutBtn').addEventListener('click', async () => {
   for (const name of Object.keys(KEYS)) localStorage.removeItem(`mb_${user.id}_${name}`);
+  localStorage.removeItem(`mb_${user.id}_video`);
   await supabase.auth.signOut();
   location.href = 'index.html';
 });

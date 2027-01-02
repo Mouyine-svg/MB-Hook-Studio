@@ -138,6 +138,28 @@
             </div>
           </div>
         </div>
+        <div class="p-5 rounded-2xl glass space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-semibold">🎞️ Vidéo animée</h2>
+            <span id="videoCost" class="text-xs text-cyan-300 font-semibold"></span>
+          </div>
+          <p class="text-xs text-zinc-400">Le studio dessine les scènes de ton script, puis les monte avec la voix-off et les sous-titres. Tu obtiens un MP4 vertical, prêt pour TikTok, Reels et Shorts.</p>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-zinc-400">
+            <label class="flex items-center gap-2"><span>Son</span>
+              <select id="videoSound" class="px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white">
+                <option value="voice">Voix-off choisie plus bas</option><option value="none">Sans voix</option>
+              </select></label>
+            <label class="flex items-center gap-2"><input id="videoCaptions" type="checkbox" checked class="accent-violet-500" /><span>Sous-titres animés</span></label>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="videoBtn" class="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-sm font-semibold disabled:opacity-60">Créer la vidéo</button>
+            <button id="videoRedrawBtn" class="hidden px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs">Changer les dessins (50 crédits)</button>
+          </div>
+          <div id="videoBar" class="hidden w-full h-2 rounded-full bg-zinc-800 overflow-hidden"><div class="h-2 rounded-full bg-violet-600" style="width:0"></div></div>
+          <p id="videoMsg" role="status" class="text-xs text-zinc-400"></p>
+          <video id="videoPlayer" controls playsinline class="hidden mx-auto rounded-xl border border-zinc-800" style="width:100%;max-width:300px;aspect-ratio:9/16"></video>
+          <a id="videoDownload" download="mb-hook-video.mp4" class="hidden text-sm text-violet-400 underline">Télécharger la vidéo</a>
+        </div>
         <div class="grid md:grid-cols-2 gap-6">
           <div class="p-5 rounded-2xl glass space-y-3">
             <h3 class="font-semibold text-sm">Shotlist (plans à filmer)</h3>
@@ -234,7 +256,7 @@
         <h1 class="text-2xl font-bold">Clés API</h1>
         <p class="text-sm text-zinc-400">Facultatif. Avec tes propres clés, tu paies directement chaque service et tes crédits ne sont pas utilisés. Elles sont gardées dans ce navigateur, et transmises au serveur seulement pendant une demande.</p>
         <div class="p-5 rounded-2xl glass space-y-3 text-xs text-zinc-400">
-          <label class="block space-y-1"><span>Gemini (textes)</span><input id="keyGemini" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
+          <label class="block space-y-1"><span>Gemini (textes et vidéo animée)</span><input id="keyGemini" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
           <label class="block space-y-1"><span>Pexels (B-rolls)</span><input id="keyPexels" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
           <label class="block space-y-1"><span>ElevenLabs (voix-off)</span><input id="keyEleven" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>
           <label class="block space-y-1"><span>UnmarkAI (doublage, licence à vie)</span><input id="keyDubbing" type="password" autocomplete="off" class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm text-white" /></label>

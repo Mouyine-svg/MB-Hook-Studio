@@ -81,15 +81,56 @@
             <button data-period="all" class="period-btn px-3 py-1.5 rounded-lg text-zinc-400">Tout</button>
           </div>
         </div>
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Scripts</p><p id="kpiScripts" class="text-2xl font-extrabold">0</p></div>
-          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Clichés repérés</p><p id="kpiCliches" class="text-2xl font-extrabold text-violet-400">0</p></div>
-          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Temps estimé</p><p id="kpiHours" class="text-2xl font-extrabold text-emerald-400">0 h</p></div>
-          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Rétention moy.</p><p id="kpiRetention" class="text-2xl font-extrabold text-cyan-300">—</p></div>
+        <p id="statsNotice" role="status" class="hidden p-3 rounded-xl bg-zinc-900 border border-zinc-800 text-xs text-zinc-300">Certains chiffres n’ont pas pu être chargés. Recharge la page dans un instant.</p>
+        <div class="grid md:grid-cols-2 gap-4">
+          <div class="p-5 rounded-2xl glass space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="font-semibold text-sm">🎯 Objectif de la semaine</h2>
+              <form id="goalForm" class="flex items-center gap-2 text-xs">
+                <input id="goalInput" type="number" min="1" max="100" required aria-label="Créations par semaine" class="px-2 py-1 rounded bg-zinc-950 border border-zinc-800" style="width:4rem" />
+                <button class="px-3 py-1 rounded bg-zinc-800 hover:bg-zinc-700">Changer</button>
+              </form>
+            </div>
+            <p id="goalText" class="text-2xl font-extrabold">—</p>
+            <div class="w-full h-2 rounded-full bg-zinc-800 overflow-hidden" style="height:8px"><div id="goalBar" class="rounded-full bg-violet-600" style="height:8px;width:0"></div></div>
+            <p id="goalHint" class="text-xs text-zinc-400"></p>
+            <p class="text-xs text-zinc-500">Comptent : scripts sauvegardés, vidéos animées et vidéos doublées, depuis lundi.</p>
+          </div>
+          <div class="p-5 rounded-2xl glass space-y-3">
+            <h2 class="font-semibold text-sm">🔥 Jours d’affilée</h2>
+            <p id="streakText" class="text-2xl font-extrabold">—</p>
+            <p id="streakHint" class="text-xs text-zinc-400"></p>
+            <p class="text-xs text-zinc-500">Un script généré suffit pour valider la journée.</p>
+          </div>
         </div>
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Scripts</p><p id="kpiScripts" class="text-2xl font-extrabold">0</p><p class="text-xs text-zinc-500">sauvegardés</p></div>
+          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Vidéos animées</p><p id="kpiVideos" class="text-2xl font-extrabold">0</p><p class="text-xs text-zinc-500">créées</p></div>
+          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Doublages</p><p id="kpiDubs" class="text-2xl font-extrabold">0</p><p id="kpiDubLangs" class="text-xs text-zinc-500">vidéos doublées</p></div>
+          <div class="p-4 rounded-2xl glass"><p class="text-xs text-zinc-400">Score moyen</p><p id="kpiScore" class="text-2xl font-extrabold">—</p><p id="kpiScoreTrend" class="text-xs text-zinc-500">note des accroches</p></div>
+        </div>
+        <p class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-400">
+          <span>Rétention moyenne : <strong id="kpiRetention" class="text-white">—</strong></span>
+          <span>Clichés repérés : <strong id="kpiCliches" class="text-white">0</strong></span>
+          <span>Temps gagné, estimé : <strong id="kpiHours" class="text-white">0 h</strong></span>
+        </p>
         <div class="p-5 rounded-2xl glass space-y-3">
-          <div class="flex justify-between text-xs text-zinc-400"><span>Cadence</span><span id="dashPeriodLabel">30 derniers jours</span></div>
-          <svg id="activityChart" viewBox="0 0 600 180" class="w-full h-44 bg-zinc-950 rounded-xl border border-zinc-800 p-2"></svg>
+          <div class="flex flex-wrap justify-between gap-2 text-xs text-zinc-400"><h2 class="font-semibold text-sm text-white">Cadence</h2><span id="dashPeriodLabel">30 derniers jours</span></div>
+          <div id="chartLegend" class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-zinc-300"></div>
+          <svg id="activityChart" viewBox="0 0 600 180" role="img" aria-label="Créations par période" class="w-full h-44 bg-zinc-950 rounded-xl border border-zinc-800 p-2"></svg>
+          <p id="activityTip" role="status" class="text-xs text-zinc-400">Passe sur une barre ou touche-la pour voir le détail.</p>
+        </div>
+        <div class="grid md:grid-cols-2 gap-6">
+          <div class="p-5 rounded-2xl glass space-y-3">
+            <h2 class="font-semibold text-sm">Évolution du score d’accroche</h2>
+            <svg id="scoreChart" viewBox="0 0 600 180" role="img" aria-label="Note moyenne des accroches par période" class="hidden w-full h-44 bg-zinc-950 rounded-xl border border-zinc-800 p-2"></svg>
+            <p id="scoreEmpty" class="text-xs text-zinc-400">Génère un script ou fais noter une accroche : la courbe commencera ici.</p>
+            <p id="scoreTip" role="status" class="text-xs text-zinc-400">Compte la meilleure accroche de chaque script généré et celles que tu fais noter.</p>
+          </div>
+          <div class="p-5 rounded-2xl glass space-y-3">
+            <h2 class="font-semibold text-sm">Accroches qui retiennent le mieux</h2>
+            <div id="bestHooks" class="space-y-2 text-sm"></div>
+          </div>
         </div>
       </section>
 
@@ -127,10 +168,19 @@
             <div class="space-y-2">
               <p class="text-xs text-zinc-400">Choisis ton accroche</p>
               <div id="hooksList" class="space-y-2 text-sm text-zinc-500">Tes 3 accroches apparaîtront ici.</div>
+              <div class="pt-2 space-y-2">
+                <label for="ownHook" class="block text-xs text-zinc-400">Teste ta propre accroche</label>
+                <div class="flex gap-2">
+                  <input id="ownHook" type="text" maxlength="200" placeholder="Écris une accroche..." class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-zinc-950 border border-zinc-800 text-sm" />
+                  <button id="scoreBtn" class="px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-semibold disabled:opacity-60">Noter</button>
+                </div>
+                <p id="scoreMsg" role="status" class="text-xs text-zinc-400"></p>
+              </div>
             </div>
             <label for="outputScript" class="block text-xs text-zinc-400">Script (tu peux le modifier)</label>
             <textarea id="outputScript" rows="11" placeholder="Ton script apparaîtra ici..." class="w-full px-3.5 py-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-sm"></textarea>
             <div class="flex flex-wrap gap-2">
+              <button id="prompterBtn" class="px-3 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-xs font-semibold">🎥 Téléprompteur</button>
               <button id="copyBtn" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs">Copier</button>
               <button id="exportTxtBtn" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs">Export .txt</button>
               <button id="exportSrtBtn" class="px-3 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs">Export .srt</button>

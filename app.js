@@ -19,7 +19,11 @@ let profile = { license_tier: 'free', credits: 0, free_generations_used: 0 };
 let projects = [];
 let calendar = [];
 let period = '30';
-let current = { raw: '', hooks: [], cta: '', cliches: 0 };
+let activity = []; // scripts générés, accroches notées et vidéos animées
+let dubs = []; // vidéos doublées, avec le nombre de langues
+let weeklyGoal = 5;
+let statsMissing = false;
+let current = { raw: '', hooks: [], reviews: [], cta: '', cliches: 0 };
 let hookIndex = 0;
 let dubSeconds = 0;
 let dubTimer = null;
@@ -81,6 +85,7 @@ function switchTab(tab) {
     b.className = `nav-btn w-full text-left px-3 py-2.5 rounded-lg ${on ? 'bg-violet-600/20 text-violet-300 font-medium' : 'text-zinc-400 hover:bg-zinc-900 hover:text-white'}`;
   });
   if (window.innerWidth < 768) $('sidebar').classList.add('hidden');
+  if (tab === 'dashboard') loadStats();
   if (tab === 'dubbing') refreshDubbing(); else clearTimeout(dubTimer);
 }
 document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -95,6 +100,7 @@ function renderAccount() {
   $('upgradeBtn').classList.toggle('hidden', profile.license_tier === 'lifetime');
   $('portalBtn').classList.toggle('hidden', !profile.stripe_subscription_id);
   const left = Math.max(0, 3 - profile.free_generations_used);
+  $('ownHook').placeholder = isPaid() ? 'Écris une accroche...' : 'Utilise 1 essai gratuit';
   $('trialsText').textContent = isPaid() ? '' : `${left} essai${left > 1 ? 's' : ''} gratuit${left > 1 ? 's' : ''} restant${left > 1 ? 's' : ''}`;
 }
 async function loadProfile() {
@@ -112,34 +118,187 @@ $('portalBtn').addEventListener('click', () => busy($('portalBtn'), 'Ouverture..
 }));
 
 // Tableau de bord --------------------------------------------------------------
-function renderDashboard() {
-  const DAY = 86400000;
-  const now = Date.now();
-  const times = projects.map((p) => new Date(p.created_at).getTime());
-  const days = period === 'all' ? Math.max(7, Math.ceil((now - Math.min(now, ...times)) / DAY)) : Number(period);
-  const start = now - days * DAY;
-  const items = projects.filter((p) => new Date(p.created_at).getTime() >= start);
-  const rated = items.filter((p) => p.retention != null);
-  $('kpiScripts').textContent = items.length;
-  $('kpiCliches').textContent = items.reduce((a, p) => a + Number(p.cliches_removed || 0), 0);
-  $('kpiHours').textContent = `${(items.length * 0.5).toLocaleString('fr-FR')} h`;
-  $('kpiRetention').textContent = rated.length ? `${Math.round(rated.reduce((a, p) => a + Number(p.retention), 0) / rated.length)} %` : '—';
-  $('dashPeriodLabel').textContent = period === 'all' ? 'Tout l’historique' : `${days} derniers jours`;
+const DAY = 86400000;
+const plural = (n, word) => `${fmt(n)} ${word}${n > 1 ? 's' : ''}`;
+const timeOf = (x) => new Date(x.created_at).getTime();
+const mean = (values) => (values.length ? values.reduce((a, b) => a + Number(b), 0) / values.length : null);
+/** L'accroche d'un projet. Les anciens projets n'ont que le script : elle en est la première ligne. */
+const hookOf = (p) => (p.hook_text || (p.script_after || '').split('\n')[0] || p.title || '').trim();
 
-  const count = Math.min(days, 8);
-  const buckets = Array(count).fill(0);
-  items.forEach((p) => { buckets[Math.min(count - 1, Math.floor((new Date(p.created_at).getTime() - start) / (days * DAY) * count))]++; });
-  const max = Math.max(1, ...buckets);
-  const slot = 560 / count;
-  $('activityChart').innerHTML = buckets.map((v, i) => {
-    const h = (v / max) * 115;
-    const x = 20 + i * slot;
-    const date = new Date(start + (i + 1) * (days * DAY) / count).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
-    return `<rect x="${x + slot * 0.2}" y="${145 - h}" width="${slot * 0.6}" height="${h}" rx="4" fill="#8b5cf6" />
-      ${v ? `<text x="${x + slot / 2}" y="${138 - h}" fill="#f4f4f5" font-size="12" text-anchor="middle">${v}</text>` : ''}
-      <text x="${x + slot / 2}" y="166" fill="#a1a1aa" font-size="11" text-anchor="middle">${date}</text>`;
-  }).join('') + '<line x1="20" x2="580" y1="145.5" y2="145.5" stroke="#3f3f46" />';
+/** Note une création pour le tableau de bord. Un échec ne doit jamais gêner le client. */
+async function logActivity(kind, hook, score) {
+  const { error } = await supabase.from('mb_activity').insert({
+    user_id: user.id, kind, hook: (hook || '').slice(0, 300), score: score ?? null,
+  });
+  if (error) console.error(error);
 }
+/** Lit toutes les lignes : Supabase en renvoie 1 000 au maximum à la fois. */
+async function readAll(query) {
+  const rows = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await query().order('created_at', { ascending: false }).order('id').range(from, from + 999);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < 1000) return rows;
+  }
+}
+async function loadStats() {
+  const [acts, batches, goal] = await Promise.allSettled([
+    readAll(() => supabase.from('mb_activity').select('id, kind, score, created_at')),
+    readAll(() => supabase.from('dubbing_batches').select('id, created_at, dubbing_jobs(status)')),
+    supabase.from('profiles').select('weekly_goal').eq('id', user.id).maybeSingle()
+      .then(({ data, error }) => { if (error) throw error; return data; }),
+  ]);
+  for (const r of [acts, batches, goal]) if (r.status === 'rejected') console.error(r.reason);
+  statsMissing = [acts, batches, goal].some((r) => r.status === 'rejected');
+  if (acts.status === 'fulfilled') activity = acts.value;
+  if (batches.status === 'fulfilled') {
+    dubs = batches.value.map((b) => ({ created_at: b.created_at, langs: b.dubbing_jobs.filter((j) => j.status === 'succeeded').length })).filter((b) => b.langs);
+  }
+  if (goal.status === 'fulfilled' && goal.value?.weekly_goal) weeklyGoal = goal.value.weekly_goal;
+  renderDashboard();
+}
+
+/** Jours d'affilée avec une création. Aujourd'hui ne casse pas la série : la journée n'est pas finie. */
+function streakDays(items) {
+  const days = new Set(items.map((x) => new Date(x.created_at).toDateString()));
+  const day = new Date();
+  day.setHours(12, 0, 0, 0);
+  if (!days.has(day.toDateString())) day.setDate(day.getDate() - 1);
+  let n = 0;
+  while (days.has(day.toDateString())) { n++; day.setDate(day.getDate() - 1); }
+  return n;
+}
+function renderGoal(videos) {
+  const monday = new Date();
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  const done = [...projects, ...videos, ...dubs].filter((x) => timeOf(x) >= monday.getTime()).length;
+  const left = weeklyGoal - done;
+  $('goalText').textContent = `${fmt(done)} sur ${plural(weeklyGoal, 'création')}`;
+  $('goalBar').style.width = `${Math.min(100, (done / weeklyGoal) * 100)}%`;
+  $('goalHint').textContent = left > 0 ? `Encore ${plural(left, 'création')} d’ici dimanche.` : 'Objectif atteint, bravo !';
+  if (document.activeElement !== $('goalInput')) $('goalInput').value = weeklyGoal;
+
+  const made = [...projects, ...dubs, ...activity.filter((a) => a.kind !== 'score')];
+  const streak = streakDays(made);
+  const today = made.some((x) => new Date(x.created_at).toDateString() === new Date().toDateString());
+  $('streakText').textContent = plural(streak, 'jour');
+  $('streakHint').textContent = !streak ? 'Crée un script aujourd’hui pour lancer ta série.'
+    : today ? 'C’est fait pour aujourd’hui. Reviens demain !' : 'Crée quelque chose aujourd’hui pour garder ta série.';
+}
+
+const SERIES = [['Scripts', '#8b5cf6'], ['Vidéos animées', '#0891b2'], ['Doublages', '#d97706']];
+const axisLabel = (x, text) => `<text x="${x}" y="166" fill="#a1a1aa" font-size="11" text-anchor="middle">${text}</text>`;
+const hoverZone = (x, width, text) => `<rect x="${x}" y="0" width="${width}" height="180" fill="transparent" data-tip="${esc(text)}" />`;
+
+function renderCadence(groups, labels, width) {
+  const slot = width / labels.length;
+  const bar = Math.min(40, slot * 0.5);
+  const counts = labels.map((_, i) => groups.map((g) => g[i].length));
+  const totals = counts.map((c) => c.reduce((a, b) => a + b, 0));
+  const max = Math.max(1, ...totals);
+  $('activityChart').innerHTML = counts.map((parts, i) => {
+    const x = i * slot;
+    let y = 145;
+    const bars = parts.map((v, s) => {
+      if (!v) return '';
+      const h = (v / max) * 115;
+      y -= h;
+      return `<rect x="${x + (slot - bar) / 2}" y="${y}" width="${bar}" height="${Math.max(1, h - 2)}" rx="2" fill="${SERIES[s][1]}" />`;
+    }).join('');
+    const tip = `Jusqu’au ${labels[i]} : ${SERIES.map(([name], s) => `${name} ${parts[s]}`).join(', ')}`;
+    return `${bars}${totals[i] ? `<text x="${x + slot / 2}" y="${y - 7}" fill="#f4f4f5" font-size="12" text-anchor="middle">${totals[i]}</text>` : ''}
+      ${axisLabel(x + slot / 2, labels[i])}${hoverZone(x, slot, tip)}`;
+  }).join('') + '<line x1="0" x2="' + width + '" y1="145.5" y2="145.5" stroke="#3f3f46" />';
+}
+/** Note moyenne par période. Une période sans accroche notée n'a pas de point. */
+function renderScores(groups, labels, width) {
+  const left = 28, slot = (width - left) / labels.length;
+  const at = (score) => 145 - score * 1.15;
+  const points = groups.map((g, i) => ({ i, n: g.length, avg: mean(g.map((a) => a.score)), x: left + (i + 0.5) * slot })).filter((p) => p.n);
+  const grid = [0, 50, 100].map((v) => `<line x1="${left}" x2="${width}" y1="${at(v)}" y2="${at(v)}" stroke="${v ? '#27272a' : '#3f3f46'}" />
+    <text x="22" y="${at(v) + 4}" fill="#a1a1aa" font-size="11" text-anchor="end">${v}</text>`).join('');
+  const line = `<polyline points="${points.map((p) => `${p.x},${at(p.avg)}`).join(' ')}" fill="none" stroke="#8b5cf6" stroke-width="2" stroke-linejoin="round" />`;
+  const dots = points.map((p) => `<circle cx="${p.x}" cy="${at(p.avg)}" r="5" fill="#8b5cf6" stroke="#09090b" stroke-width="2" />
+    <text x="${p.x}" y="${at(p.avg) - 10}" fill="#f4f4f5" font-size="12" text-anchor="middle">${Math.round(p.avg)}</text>`).join('');
+  $('scoreChart').innerHTML = grid + line + dots + labels.map((l, i) => axisLabel(left + (i + 0.5) * slot, l)).join('')
+    + points.map((p) => hoverZone(p.x - slot / 2, slot, `Jusqu’au ${labels[p.i]} : ${Math.round(p.avg)}/100 en moyenne, ${p.n} ${p.n > 1 ? 'accroches notées' : 'accroche notée'}`)).join('');
+}
+
+function renderDashboard() {
+  const now = Date.now();
+  const videos = activity.filter((a) => a.kind === 'video');
+  const scored = activity.filter((a) => a.score != null);
+  const all = [...projects, ...activity, ...dubs].map(timeOf);
+  const days = period === 'all' ? Math.max(7, Math.ceil((now - all.reduce((a, b) => Math.min(a, b), now)) / DAY)) : Number(period);
+  const start = now - days * DAY;
+  const recent = (list) => list.filter((x) => timeOf(x) >= start);
+  const items = recent(projects), newVideos = recent(videos), newDubs = recent(dubs), notes = recent(scored);
+  const rated = items.filter((p) => p.retention != null);
+
+  $('kpiScripts').textContent = fmt(items.length);
+  $('kpiVideos').textContent = fmt(newVideos.length);
+  $('kpiDubs').textContent = fmt(newDubs.length);
+  $('kpiDubLangs').textContent = newDubs.length ? plural(newDubs.reduce((a, d) => a + d.langs, 0), 'version') : 'vidéos doublées';
+  const avg = mean(notes.map((a) => a.score));
+  $('kpiScore').textContent = avg === null ? '—' : `${Math.round(avg)}/100`;
+  // Évolution : la même durée, juste avant. Sans objet sur tout l'historique.
+  const before = period === 'all' ? null : mean(scored.filter((a) => timeOf(a) < start && timeOf(a) >= start - days * DAY).map((a) => a.score));
+  const diff = avg === null || before === null ? null : Math.round(avg) - Math.round(before);
+  $('kpiScoreTrend').textContent = diff === null ? 'note des accroches' : diff === 0 ? `= stable sur ${days} jours` : `${diff > 0 ? '▲ +' : '▼ −'}${Math.abs(diff)} par rapport aux ${days} jours d’avant`;
+  $('kpiRetention').textContent = rated.length ? `${Math.round(mean(rated.map((p) => p.retention)))} %` : '—';
+  $('kpiCliches').textContent = fmt(items.reduce((a, p) => a + Number(p.cliches_removed || 0), 0));
+  $('kpiHours').textContent = `${(items.length * 0.5).toLocaleString('fr-FR')} h`;
+  $('dashPeriodLabel').textContent = period === 'all' ? 'Tout l’historique' : `${days} derniers jours`;
+  $('statsNotice').classList.toggle('hidden', !statsMissing);
+  renderGoal(videos);
+
+  // Une unité du graphique = un pixel : les textes restent lisibles sur téléphone.
+  $('scoreChart').classList.toggle('hidden', !notes.length);
+  $('scoreEmpty').classList.toggle('hidden', notes.length > 0);
+  const sizes = ['activityChart', 'scoreChart'].map((id) => Math.max(260, ($(id).clientWidth || 600) - 16));
+  ['activityChart', 'scoreChart'].forEach((id, i) => $(id).setAttribute('viewBox', `0 0 ${sizes[i]} 180`));
+  const count = days === 7 ? 7 : Math.min(...sizes) < 340 ? 5 : Math.min(days, 8);
+  const split = (list) => {
+    const out = Array.from({ length: count }, () => []);
+    list.forEach((x) => out[Math.min(count - 1, Math.floor((timeOf(x) - start) / (days * DAY) * count))].push(x));
+    return out;
+  };
+  const labels = Array.from({ length: count }, (_, i) => new Date(start + (i + 1) * (days * DAY) / count).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }));
+  renderCadence([items, newVideos, newDubs].map(split), labels, sizes[0]);
+  renderScores(split(notes), labels, sizes[1]);
+
+  const best = [...rated].sort((a, b) => b.retention - a.retention || timeOf(b) - timeOf(a)).slice(0, 5);
+  $('bestHooks').innerHTML = best.map((p, i) => `<button data-best="${esc(p.id)}" class="w-full text-left p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center gap-3">
+    <span class="text-xs text-zinc-500 shrink-0">${i + 1}</span>
+    <span class="flex-1 min-w-0 break-words text-zinc-200">${esc(hookOf(p))}</span>
+    <span class="shrink-0 text-xs text-zinc-400" style="text-align:right"><strong class="block text-sm text-white">${Math.round(p.retention)} %</strong>${p.hook_score == null ? '' : `note ${Number(p.hook_score)}/100`}</span></button>`).join('')
+    || '<p class="text-xs text-zinc-400">Note la rétention de tes vidéos publiées dans « Mes Projets & Stats » : tes meilleures accroches s’afficheront ici.</p>';
+}
+$('chartLegend').innerHTML = SERIES.map(([name, color]) => `<span class="flex items-center gap-1.5"><span class="rounded" style="width:10px;height:10px;background:${color}"></span>${name}</span>`).join('');
+$('bestHooks').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-best]');
+  if (button) openProject(button.dataset.best);
+});
+// Détail d'une barre ou d'un point, au survol ou au toucher.
+for (const [chart, tip] of [['activityChart', 'activityTip'], ['scoreChart', 'scoreTip']]) {
+  const initial = $(tip).textContent;
+  for (const event of ['pointerover', 'click']) $(chart).addEventListener(event, (e) => { $(tip).textContent = e.target.dataset.tip || initial; });
+  $(chart).addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') $(tip).textContent = initial; });
+}
+window.addEventListener('resize', () => { if (user && !$('tab-dashboard').classList.contains('hidden')) renderDashboard(); });
+$('goalForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const value = Number($('goalInput').value);
+  if (!Number.isInteger(value) || value < 1 || value > 100) return toast('Entre un nombre entre 1 et 100.');
+  const { error } = await supabase.from('profiles').update({ weekly_goal: value }).eq('id', user.id);
+  if (error) { console.error(error); return toast('L’enregistrement a échoué. Réessaie.'); }
+  weeklyGoal = value;
+  $('goalInput').blur();
+  renderDashboard();
+  toast('Objectif enregistré.');
+});
 document.querySelectorAll('.period-btn').forEach((btn) => btn.addEventListener('click', () => {
   period = btn.dataset.period;
   document.querySelectorAll('.period-btn').forEach((b) => {
@@ -160,16 +319,63 @@ function detectCliches(text) {
   }
   return { count, html: html + esc(text.slice(last)) };
 }
+const CRITERIA = { clarte: 'Clarté', curiosite: 'Curiosité', precision: 'Précision', rythme: 'Rythme' };
+/** La note, ce qui freine l'accroche et la version améliorée. Vide si l'accroche n'a pas été notée. */
+function reviewHtml(review, i) {
+  if (!review) return '';
+  if (review.original) return `<div class="px-3 pb-3 flex flex-wrap justify-between gap-2 text-xs text-zinc-400"><span>Version améliorée, pas encore notée</span>
+    <button data-undo="${i}" class="text-violet-300 underline">Revenir à l’originale</button></div>`;
+  const color = review.score >= 75 ? '#34d399' : review.score >= 50 ? '#fbbf24' : '#f87171';
+  return `<div class="px-3 pb-3 space-y-2 text-xs text-zinc-400">
+    <div class="w-full rounded-full bg-zinc-800 overflow-hidden" style="height:6px"><div style="height:6px;width:${review.score}%;background:${color}"></div></div>
+    <p>${Object.entries(CRITERIA).map(([k, name]) => `${name} ${review.criteria[k]}/25`).join(' · ')}</p>
+    ${review.brake ? `<p><strong class="text-zinc-300">Ce qui la freine :</strong> ${esc(review.brake)}</p>` : ''}
+    ${review.better ? `<p><strong class="text-zinc-300">Version améliorée :</strong> <span class="text-zinc-200">${esc(review.better)}</span></p>
+    <button data-better="${i}" class="text-violet-300 underline">Utiliser cette version</button>` : ''}</div>`;
+}
 function renderHooks() {
-  $('hooksList').innerHTML = current.hooks.map((h, i) => `<button data-hook="${i}" aria-pressed="${i === hookIndex}"
-    class="block w-full text-left p-3 rounded-xl border ${i === hookIndex ? 'border-violet-500 bg-violet-600/20 text-white' : 'border-zinc-800 bg-zinc-950 text-zinc-300'}">${esc(h)}</button>`).join('')
+  $('hooksList').innerHTML = current.hooks.map((h, i) => {
+    const on = i === hookIndex;
+    const review = current.reviews[i];
+    return `<div class="rounded-xl border ${on ? 'border-violet-500 bg-violet-600/20 text-white' : 'border-zinc-800 bg-zinc-950 text-zinc-300'}">
+      <button data-hook="${i}" aria-pressed="${on}" class="flex w-full justify-between gap-3 text-left p-3"><span class="min-w-0 break-words">${esc(h)}</span>
+      ${review && !review.original ? `<strong class="shrink-0">${review.score}/100</strong>` : ''}</button>${reviewHtml(review, i)}</div>`;
+  }).join('')
     || 'Tes 3 accroches apparaîtront ici.';
   updateVideoCard();
 }
 $('hooksList').addEventListener('click', (e) => {
   const button = e.target.closest('[data-hook]');
-  if (button) { hookIndex = Number(button.dataset.hook); renderHooks(); }
+  if (button) { hookIndex = Number(button.dataset.hook); return renderHooks(); }
+  const swap = e.target.closest('[data-better], [data-undo]');
+  if (!swap) return;
+  const i = Number(swap.dataset.better ?? swap.dataset.undo);
+  const review = current.reviews[i];
+  if (swap.dataset.better) { review.original = current.hooks[i]; current.hooks[i] = review.better; }
+  else { current.hooks[i] = review.original; delete review.original; }
+  hookIndex = i;
+  renderHooks();
 });
+$('scoreBtn').addEventListener('click', () => busy($('scoreBtn'), 'Analyse...', async () => {
+  const hook = $('ownHook').value.trim();
+  if (!hook) return say('scoreMsg', 'Écris d’abord une accroche.', 'error');
+  say('scoreMsg', '');
+  try {
+    const { review } = await callFunction('generate', { kind: 'score', hook, niche: $('niche').value, market: $('market').value, geminiKey: getKey('key_gemini') });
+    if (!review) throw new Error('Le score n’est pas encore disponible : la fonction generate doit être mise à jour.');
+    // Sans script, l'accroche est choisie. Sinon, c'est au client de la choisir.
+    logActivity('score', hook, review.score);
+    if (!current.hooks.length) hookIndex = $('outputScript').value.trim() ? -1 : 0;
+    const same = current.hooks.indexOf(hook);
+    if (same >= 0) current.reviews[same] = review;
+    else { current.hooks.push(hook); current.reviews[current.hooks.length - 1] = review; }
+    renderHooks();
+    $('ownHook').value = '';
+    say('scoreMsg', `${review.score}/100. Elle est dans la liste : clique dessus pour l’utiliser.`, 'ok');
+  } catch (e) { say('scoreMsg', e.message, 'error'); }
+  await loadProfile().catch(console.error);
+}));
+$('ownHook').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing && !$('scoreBtn').disabled) $('scoreBtn').click(); });
 /** Ce qui est dit dans la vidéo : accroche, script, appel à l'action. */
 const spokenLines = () => [current.hooks[hookIndex], ...$('outputScript').value.split('\n')].map((l) => (l || '').trim()).filter(Boolean);
 function needScript() {
@@ -178,7 +384,8 @@ function needScript() {
   return false;
 }
 function resetStudio(raw) {
-  current = { raw, hooks: [], cta: '', cliches: 0 };
+  current = { raw, hooks: [], reviews: [], cta: '', cliches: 0 };
+  say('scoreMsg', '');
   hookIndex = 0;
   $('rawIdea').value = raw;
   $('outputScript').value = '';
@@ -196,8 +403,11 @@ $('generateBtn').addEventListener('click', () => busy($('generateBtn'), 'Écritu
   say('studioMsg', '');
   try {
     const r = await callFunction('generate', { kind: 'script', idea: raw, niche: $('niche').value, market: $('market').value, geminiKey: getKey('key_gemini') });
-    current = { raw, hooks: (r.hooks || []).slice(0, 3), cta: r.cta || '', cliches: found.count };
+    current = { raw, hooks: (r.hooks || []).slice(0, 3), reviews: (r.reviews || []).slice(0, 3), cta: r.cta || '', cliches: found.count };
+    // L'accroche la mieux notée est choisie d'office.
     hookIndex = 0;
+    current.reviews.forEach((v, i) => { if (v && v.score > (current.reviews[hookIndex]?.score ?? -1)) hookIndex = i; });
+    logActivity('script', current.hooks[hookIndex], current.reviews[hookIndex]?.score);
     $('outputScript').value = [r.script, r.cta].filter(Boolean).join('\n');
     renderHooks();
     $('shotlistOutput').innerHTML = (r.shotlist || []).map((s) => `<div class="p-3 rounded-xl bg-zinc-950 border border-zinc-800">
@@ -210,6 +420,11 @@ $('generateBtn').addEventListener('click', () => busy($('generateBtn'), 'Écritu
   }
   await loadProfile().catch(console.error);
 }));
+$('prompterBtn').addEventListener('click', async () => {
+  if (!needScript()) return;
+  try { (await import('./teleprompter.js')).openTeleprompter(spokenLines()); }
+  catch (e) { console.error(e); toast('Le téléprompteur n’a pas pu s’ouvrir. Recharge la page.'); }
+});
 $('copyBtn').addEventListener('click', async () => {
   if (!needScript()) return;
   try { await navigator.clipboard.writeText(spokenLines().join('\n')); toast('Copié.'); }
@@ -236,12 +451,17 @@ $('exportSrtBtn').addEventListener('click', () => {
 });
 $('saveProjectBtn').addEventListener('click', () => busy($('saveProjectBtn'), 'Sauvegarde...', async () => {
   if (!needScript()) return;
-  const { error } = await supabase.from('projects').insert({
+  const row = {
     user_id: user.id,
     title: (current.raw || spokenLines()[0]).slice(0, 60),
     niche: $('niche').value, target_market: $('market').value,
     raw_idea: current.raw, script_after: spokenLines().join('\n'), cliches_removed: current.cliches,
-  });
+  };
+  const review = current.reviews[hookIndex];
+  const extra = { hook_text: spokenLines()[0].slice(0, 300), hook_score: review && !review.original ? review.score : null };
+  let { error } = await supabase.from('projects').insert({ ...row, ...extra });
+  // Si la base n'est pas à jour, le projet est sauvegardé quand même, sans son accroche.
+  if (error) ({ error } = await supabase.from('projects').insert(row));
   if (error) { console.error(error); return toast('La sauvegarde a échoué. Réessaie.'); }
   toast('Projet sauvegardé.');
   await loadProjects();
@@ -307,6 +527,7 @@ const VIDEO_COST = 50;
 const VOICE_COST = 50;
 let videoUrl = '';
 let videoBlob = null;
+let loggedVideo = '';
 let voicePaid = ''; // dernière voix-off payée : la refaire ne coûte rien
 const videoText = () => spokenLines().join('\n');
 const videoLang = () => MARKET_LANG[$('market').value] || 'fr';
@@ -372,6 +593,7 @@ async function makeVideo(redraw) {
     $('videoDownload').href = videoUrl;
     $('videoPlayer').classList.remove('hidden');
     $('videoDownload').classList.remove('hidden');
+    if (loggedVideo !== text) { loggedVideo = text; logActivity('video', lines[0]); } // refaire le montage ne compte pas deux fois
     say('videoMsg', `Vidéo prête. Télécharge-la avant de quitter la page.${withVoice ? ' La voix est générée par IA : indique-le quand tu publies.' : ''}`, 'ok');
   } catch (e) {
     console.error(e);
@@ -525,19 +747,21 @@ async function loadProjects() {
       <button data-delete="${p.id}" class="px-3 py-1 rounded text-red-400 ml-auto">Supprimer</button>
     </div></div>`).join('') || 'Aucun projet pour le moment.';
 }
+function openProject(id) {
+  const p = projects.find((x) => x.id === id);
+  if (!p) return;
+  resetStudio(p.raw_idea || '');
+  current.cliches = p.cliches_removed || 0;
+  $('outputScript').value = p.script_after || '';
+  updateVideoCard();
+  $('niche').value = p.niche || '';
+  if (MARKET_LANG[p.target_market]) $('market').value = p.target_market;
+  switchTab('studio');
+}
 $('projectsList').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  if (b.dataset.open) {
-    const p = projects.find((x) => x.id === b.dataset.open);
-    resetStudio(p.raw_idea || '');
-    current.cliches = p.cliches_removed || 0;
-    $('outputScript').value = p.script_after || '';
-    updateVideoCard();
-    $('niche').value = p.niche || '';
-    if (MARKET_LANG[p.target_market]) $('market').value = p.target_market;
-    return switchTab('studio');
-  }
+  if (b.dataset.open) return openProject(b.dataset.open);
   let result;
   if (b.dataset.saveRet) {
     const raw = document.querySelector(`[data-ret="${b.dataset.saveRet}"]`).value;

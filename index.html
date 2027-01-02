@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>MB Hook Studio : scripts, accroches notées et vidéos animées</title>
   <meta name="description" content="Écris ton script sans clichés, note ton accroche sur 100, puis filme-toi avec le téléprompteur ou crée une vidéo animée. 3 essais gratuits." />
+  <script src="/langue.js"></script>
   <link rel="stylesheet" href="./style.css" />
   <style>
     @font-face { font-family: "MB Titre"; src: url("./video-police.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
@@ -108,6 +109,7 @@
       .essai { grid-template-columns: 1fr 1fr; } .duo { grid-template-columns: 1fr 1fr; } .cote { grid-template-columns: 1fr 1fr; gap: 64px; }
     }
     @media (max-width: 370px) { .pv header .nom { display: none; } }
+    @media (max-width: 420px) { html[lang="de"] .pv header .nom { display: none; } }
     @media (max-width: 440px) { .carte { padding: 18px; } .nom-long { display: none; } }
     @media (prefers-reduced-motion: reduce) { .prompteur .texte div { animation: none; } html { scroll-behavior: auto !important; } }
   </style>
@@ -143,6 +145,7 @@
         <a href="#faq" class="hover:text-white transition">FAQ</a>
       </nav>
       <div class="flex items-center gap-2.5" style="white-space:nowrap">
+        <span data-langue="court"></span>
         <button id="openLoginBtn" class="px-3 py-2 rounded-lg text-sm text-zinc-300 hover:text-white hover:bg-zinc-900 transition">Se connecter</button>
         <button id="openSignupBtn" class="px-4 py-2 rounded-lg text-sm font-semibold bg-violet-600 hover:bg-violet-500 text-white transition">S'inscrire</button>
       </div>
@@ -209,7 +212,7 @@
       <div class="essai">
         <div class="carte space-y-5">
           <h3>Ton brouillon</h3>
-          <p style="line-height:1.7">« <mark>Stop scrolling</mark> ! C'est un <mark>game changer</mark> et <mark>personne ne te le dit</mark> : dormir avec ton téléphone gâche tes matins. »</p>
+          <p data-t style="line-height:1.7">« <mark>Stop scrolling</mark> ! C'est un <mark>game changer</mark> et <mark>personne ne te le dit</mark> : dormir avec ton téléphone gâche tes matins. »</p>
           <p class="petit">3 clichés repérés</p>
           <h3>Les 3 accroches proposées</h3>
           <div id="hookList" class="space-y-3"></div>
@@ -252,7 +255,7 @@
           <p style="margin-top:auto"><span class="cout">0 crédit, même avec un compte gratuit</span></p>
         </article>
         <article class="carte">
-          <img class="scenes" src="./exemple-scenes.jpg" width="1080" height="640" loading="lazy" alt="Trois scènes d'une vidéo animée : une personne au lit, une horloge, un livre sur un oreiller" />
+          <img id="scenesImage" class="scenes" src="./exemple-scenes.jpg" width="1080" height="640" loading="lazy" alt="Trois scènes d'une vidéo animée : une personne au lit, une horloge, un livre sur un oreiller" />
           <p class="petit" style="margin-top:-8px">Dessins de démonstration.</p>
           <h3>Ou laisse le studio créer la vidéo animée</h3>
           <ul class="liste">
@@ -499,7 +502,7 @@
   <!-- FOOTER -->
   <footer class="border-t border-zinc-800/80 py-8 text-xs text-zinc-500">
     <div class="max-w-6xl mx-auto px-5 flex flex-wrap items-center justify-between gap-4">
-      <p>© 2027 MB Hook Studio. Tous droits réservés.</p>
+      <p>© 2027 MB Hook Studio. Tous droits réservés.<br /><span>Site créé par Mouyine BISSIRIOU</span></p>
       <div class="flex gap-5">
         <button data-legal="mentions" class="hover:text-zinc-300">Mentions légales</button>
         <button data-legal="cgv" class="hover:text-zinc-300">CGV</button>
@@ -515,7 +518,7 @@
         <h3 id="legalTitle" class="text-lg font-bold">Mentions légales</h3>
         <button id="closeLegalBtn" class="text-zinc-400 hover:text-white">✕</button>
       </div>
-      <p id="legalBody" class="text-sm text-zinc-300 leading-relaxed"></p>
+      <p id="legalBody" style="white-space:pre-line" class="text-sm text-zinc-300 leading-relaxed"></p>
     </div>
   </div>
 
@@ -542,6 +545,7 @@
   </div>
 
   <script type="module">
+    import { t, count as many, LANG, LOCALE } from './i18n.js';
     import { supabase, callFunction } from './supabaseClient.js';
 
     const LEGAL = {
@@ -552,21 +556,21 @@
 
     document.querySelectorAll('[data-legal]').forEach(btn => btn.addEventListener('click', () => {
       document.getElementById('legalTitle').textContent = btn.textContent;
-      document.getElementById('legalBody').textContent = LEGAL[btn.dataset.legal];
+      document.getElementById('legalBody').textContent = `${LANG === 'fr' ? '' : `${t('Ce texte existe seulement en français pour le moment.')}\n\n`}${LEGAL[btn.dataset.legal]}`;
       document.getElementById('legalModal').classList.remove('hidden');
     }));
     document.getElementById('closeLegalBtn').addEventListener('click', () => document.getElementById('legalModal').classList.add('hidden'));
 
     // Exemple d'accroches notées, écrit pour la page (les 4 critères font la note).
     const HOOKS = [
-      { text: 'Tu prends ton téléphone pour voir l’heure. Quarante minutes plus tard, tu y es encore.', marks: [21, 19, 21, 17],
-        brake: 'Un peu longue : difficile à dire en moins de 3 secondes.', better: '« Juste l’heure. Quarante minutes plus tard, tu y es encore. »' },
-      { text: 'Ton matin se joue la veille, quand tu poses ton téléphone.', marks: [16, 17, 15, 16],
-        brake: '« Se joue la veille » reste vague : on ne voit pas la scène.', better: '« Où dort ton téléphone ? Ton réveil en dépend. »' },
-      { text: 'Ton téléphone gâche ton sommeil.', marks: [20, 7, 8, 18],
-        brake: 'Déjà entendue partout : rien ne donne envie d’attendre la suite.', better: '« Le soir, une question te garde éveillé : quelle heure est-il ? »' },
+      { text: t('Tu prends ton téléphone pour voir l’heure. Quarante minutes plus tard, tu y es encore.'), marks: [21, 19, 21, 17],
+        brake: t('Un peu longue : difficile à dire en moins de 3 secondes.'), better: t('« Juste l’heure. Quarante minutes plus tard, tu y es encore. »') },
+      { text: t('Ton matin se joue la veille, quand tu poses ton téléphone.'), marks: [16, 17, 15, 16],
+        brake: t('« Se joue la veille » reste vague : on ne voit pas la scène.'), better: t('« Où dort ton téléphone ? Ton réveil en dépend. »') },
+      { text: t('Ton téléphone gâche ton sommeil.'), marks: [20, 7, 8, 18],
+        brake: t('Déjà entendue partout : rien ne donne envie d’attendre la suite.'), better: t('« Le soir, une question te garde éveillé : quelle heure est-il ? »') },
     ];
-    const CRITERIA = ['Clarté', 'Curiosité', 'Précision', 'Rythme'];
+    const CRITERIA = [t('Clarté'), t('Curiosité'), t('Précision'), t('Rythme')];
     const tone = (ratio) => (ratio >= 0.75 ? '#34d399' : ratio >= 0.5 ? '#fbbf24' : '#f87171');
     const sum = (marks) => marks.reduce((a, b) => a + b, 0);
     const hookList = document.getElementById('hookList');
@@ -588,11 +592,43 @@
     hookList.addEventListener('click', (e) => { const b = e.target.closest('[data-hook]'); if (b) showHook(Number(b.dataset.hook)); });
     showHook(0);
 
+    // Chaque langue a ses vidéos, avec ses propres temps de chapitre. S'il en manque une, la version française reste.
+    const CHAPTERS = {
+      en: [11.6, 33.8, 47.4, 58.1, 90.4, 103.5, 138.2, 156.2],
+      de: [13.3, 40.2, 55.7, 67.0, 106.7, 121.9, 159.9, 181.9],
+      es: [13.6, 35.9, 50.5, 60.4, 95.0, 108.3, 142.5, 160.5],
+      pt: [12.9, 36.7, 50.7, 61.8, 99.2, 112.1, 146.4, 165.7],
+      ja: [12.8, 38.3, 54.1, 68.9, 109.6, 125.0, 162.1, 181.3],
+      ko: [12.4, 35.7, 51.0, 63.8, 102.9, 117.7, 153.9, 173.3],
+    };
+    if (CHAPTERS[LANG]) {
+      const swap = (id, attribute, file) => {
+        const el = document.getElementById(id), old = el.getAttribute(attribute), test = new Image();
+        test.onload = () => { if (el.getAttribute(attribute) === old) el.setAttribute(attribute, file); };
+        test.src = file;
+      };
+      swap('scenesImage', 'src', `./exemple-scenes-${LANG}.jpg`);
+      swap('heroVideo', 'poster', `./exemple-video-${LANG}.jpg`);
+      swap('demoVideo', 'poster', `./presentation-${LANG}.jpg`);
+      const hero = document.getElementById('heroVideo'), heroFile = hero.getAttribute('src');
+      hero.addEventListener('error', () => { hero.src = heroFile; hero.play().catch(() => {}); }, { once: true });
+      hero.src = `./exemple-video-${LANG}.mp4`;
+      const demo = document.getElementById('demoVideo'), buttons = [...document.querySelectorAll('[data-demo]')];
+      const french = buttons.map((b) => Number(b.dataset.demo));
+      const setTimes = (times) => buttons.forEach((b, i) => {
+        b.dataset.demo = times[i];
+        b.querySelector('span').textContent = `${Math.floor(times[i] / 60)}:${String(Math.floor(times[i] % 60)).padStart(2, '0')}`;
+      });
+      demo.addEventListener('error', () => { setTimes(french); demo.removeAttribute('src'); demo.load(); demo.play().catch(() => {}); }, { once: true });
+      demo.src = `./presentation-${LANG}.mp4`;
+      setTimes(CHAPTERS[LANG]);
+    }
+
     // Vidéo d'exemple : lancée toute seule, sauf si l'appareil demande moins d'animations.
     const heroVideo = document.getElementById('heroVideo');
     const heroVideoBtn = document.getElementById('heroVideoBtn');
-    heroVideo.addEventListener('play', () => { heroVideoBtn.textContent = 'Pause'; });
-    heroVideo.addEventListener('pause', () => { heroVideoBtn.textContent = 'Lire'; });
+    heroVideo.addEventListener('play', () => { heroVideoBtn.textContent = t('Pause'); });
+    heroVideo.addEventListener('pause', () => { heroVideoBtn.textContent = t('Lire'); });
     heroVideoBtn.addEventListener('click', () => { if (heroVideo.paused) heroVideo.play().catch(() => {}); else heroVideo.pause(); });
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) heroVideo.play().catch(() => {});
 
@@ -616,24 +652,30 @@
     });
 
     // Estimation du mois. Mêmes chiffres que plans.ts.
-    const PLANS = [['Essentiel', 2100], ['Créateur', 16500], ['Pro', 36000]];
+    const PLANS = [[t('Essentiel'), 2100], [t('Créateur'), 16500], [t('Pro'), 36000]];
     const field = (id) => document.getElementById(id);
-    const many = (n, word) => `${n} ${word}${n > 1 ? 's' : ''}`;
     function updateCreditsCalc() {
       const v = Number(field('creditVideos').value), m = Number(field('creditMinutes').value), l = Number(field('creditLangs').value);
       field('creditVideosLabel').textContent = many(v, 'vidéo');
       field('creditMinutesLabel').textContent = `${m} min`;
       field('creditLangsLabel').textContent = many(l, 'langue');
       const total = v * 100 + m * 300 * l;
-      field('creditTotal').textContent = `${total.toLocaleString('fr-FR')} crédits`;
+      field('creditTotal').textContent = t('{0} crédits', total.toLocaleString(LOCALE));
       const plan = PLANS.find(([, credits]) => credits >= total);
-      field('creditPlan').textContent = !total ? 'Aucun crédit nécessaire.' : plan ? `L’offre ${plan[0]} couvre ce mois.` : 'Cela dépasse l’offre Pro, qui donne 36 000 crédits par mois.';
+      field('creditPlan').textContent = !total ? t('Aucun crédit nécessaire.') : plan ? t('L’offre {0} couvre ce mois.', plan[0]) : t('Cela dépasse l’offre Pro, qui donne 36 000 crédits par mois.');
     }
     ['creditVideos', 'creditMinutes', 'creditLangs'].forEach((id) => field(id).addEventListener('input', updateCreditsCalc));
     updateCreditsCalc();
 
     document.querySelectorAll('.faq-toggle').forEach(btn => btn.addEventListener('click', () => btn.setAttribute('aria-expanded', btn.closest('.faq-item').classList.toggle('open'))));
 
+    // Supabase répond en anglais.
+    const AUTH_ERRORS = {
+      'Invalid login credentials': 'E-mail ou mot de passe incorrect.',
+      'Email not confirmed': 'Confirme d’abord ton compte avec le lien reçu par e-mail.',
+      'User already registered': 'Un compte existe déjà avec cet e-mail. Connecte-toi.',
+      'Password should be at least 6 characters.': 'Le mot de passe doit avoir au moins 6 caractères.',
+    };
     const modal = document.getElementById('authModal');
     let authMode = 'login';
     async function openAuth(mode) {
@@ -641,9 +683,9 @@
       const { data } = await supabase.auth.getSession();
       if (data.session) { window.location.href = 'app.html'; return; }
       authMode = mode;
-      document.getElementById('authTitle').textContent = mode === 'signup' ? 'Créer un compte' : 'Connexion';
+      document.getElementById('authTitle').textContent = mode === 'signup' ? t('Créer un compte') : t('Connexion');
       document.getElementById('authMsg').textContent = '';
-      document.getElementById('switchAuthModeBtn').textContent = mode === 'signup' ? 'Déjà un compte ? Se connecter' : 'Pas encore de compte ? S’inscrire';
+      document.getElementById('switchAuthModeBtn').textContent = mode === 'signup' ? t('Déjà un compte ? Se connecter') : t('Pas encore de compte ? S’inscrire');
       modal.classList.remove('hidden');
     }
     if (navigator.standalone) document.getElementById('iosGoogleHelp').classList.remove('hidden');
@@ -660,9 +702,9 @@
     document.getElementById('forgotBtn').addEventListener('click', async () => {
       const msg = document.getElementById('authMsg');
       const email = document.getElementById('authEmail').value.trim();
-      if (!email) { msg.textContent = 'Écris d’abord ton e-mail.'; return; }
+      if (!email) { msg.textContent = t('Écris d’abord ton e-mail.'); return; }
       const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/app.html?reset=1` });
-      msg.textContent = error ? 'L’e-mail n’a pas pu partir. Réessaie dans une minute.' : 'Si ce compte existe, un e-mail vient de partir.';
+      msg.textContent = error ? t('L’e-mail n’a pas pu partir. Réessaie dans une minute.') : t('Si ce compte existe, un e-mail vient de partir.');
     });
 
     document.getElementById('googleLoginBtn').addEventListener('click', async () => {
@@ -678,9 +720,9 @@
         ? await supabase.auth.signUp({ email, password, options: { emailRedirectTo: `${window.location.origin}/app.html` } })
         : await supabase.auth.signInWithPassword({ email, password });
 
-      if (res.error) { msg.textContent = res.error.message; msg.className = 'text-xs text-red-400'; return; }
+      if (res.error) { msg.textContent = t(AUTH_ERRORS[res.error.message] || res.error.message); msg.className = 'text-xs text-red-400'; return; }
       if (authMode === 'signup' && !res.data?.session) {
-        msg.textContent = 'Vérifie ta boîte mail pour confirmer ton compte.';
+        msg.textContent = t('Vérifie ta boîte mail pour confirmer ton compte.');
         msg.className = 'text-xs text-emerald-400';
         return;
       }
@@ -699,17 +741,17 @@
       window.location.replace(/type=recovery/.test(back) ? 'app.html?reset=1' : 'app.html');
     } else if (session) {
       const studioBtn = document.getElementById('openSignupBtn');
-      studioBtn.textContent = 'Mon studio';
+      studioBtn.textContent = t('Mon studio');
       document.getElementById('openLoginBtn').classList.add('hidden');
     } else {
       const params = new URLSearchParams(back.replace(/[#?]/g, '&'));
       const { error } = await supabase.auth.initialize();
       const reason = params.get('echec') || params.get('error_description') || params.get('error') || error?.message
-        || (params.has('access_token') || params.has('code') ? 'session non enregistrée' : '');
+        || (params.has('access_token') || params.has('code') ? t('session non enregistrée') : '');
       if (reason) {
         await openAuth('login');
         const msg = document.getElementById('authMsg');
-        msg.textContent = `La connexion n’a pas abouti. Réessaie, ou connecte-toi avec ton e-mail. Détail : ${reason.slice(0, 200)}`;
+        msg.textContent = t('La connexion n’a pas abouti. Réessaie, ou connecte-toi avec ton e-mail. Détail : {0}', reason.slice(0, 200));
         msg.className = 'text-xs text-red-400';
       } else if (params.has('connexion')) {
         openAuth(localStorage.getItem('mb_pending_plan') ? 'signup' : 'login');

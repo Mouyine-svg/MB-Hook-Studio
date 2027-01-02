@@ -1,5 +1,6 @@
 // Montage de la vidéo animée : tout se passe dans le navigateur, rien n'est envoyé.
 // L'outil d'export (video-export.js) est lourd : il n'est lu qu'au premier montage.
+import { t } from './i18n.js';
 const W = 1080, H = 1920, FPS = 30;
 const LAYER = 900; // taille de travail d'un calque, en pixels
 const FADE = 0.4; // durée d'une transition, en secondes
@@ -88,7 +89,10 @@ function splitWords(line, lang) {
   if (lang !== 'ja') return line.split(/\s+/).filter(Boolean);
   const parts = [];
   for (const { segment, isWordLike } of new Intl.Segmenter('ja', { granularity: 'word' }).segment(line)) {
-    if (!isWordLike && parts.length) parts[parts.length - 1] += segment; else parts.push(segment);
+    const last = parts.at(-1);
+    // Une ponctuation ou une terminaison en hiragana reste avec le mot qui précède : un sous-titre ne commence pas par elle.
+    const tail = !isWordLike || (/^[ぁ-んー]+$/.test(segment) && last && !/[、。！？!?」]$/.test(last) && last.length + segment.length <= 9) || /[0-9０-９]$/.test(last ?? '');
+    if (tail && last) parts[parts.length - 1] += segment; else parts.push(segment);
   }
   return parts.map((p) => p.trim()).filter(Boolean);
 }
@@ -352,11 +356,11 @@ export async function drawPreview(canvas, brand, isCurrent = () => true) {
   const svg = SAMPLE.replaceAll('PRIMARY', look.palette.primary).replaceAll('ACCENT', look.palette.accent);
   const layers = (await Promise.all(splitLayers(svg).map(rasterize))).filter(Boolean);
   if (!isCurrent()) return; // un réglage plus récent est déjà en cours de dessin
-  const words = ['Tes', 'vidéos,', 'ton', 'style'].map((text, i) => ({ text, line: 0, start: i, end: i + 1 }));
+  const words = [t('Tes'), t('vidéos,'), t('ton'), t('style')].map((text, i) => ({ text, line: 0, start: i, end: i + 1 }));
   Object.assign(canvas, { width: W, height: H });
   drawFrame(canvas.getContext('2d', { alpha: false }), {
     ...look, lang: 'fr', captions: [{ words, start: 0, end: 4 }],
-    scenes: [{ start: 0, end: 4, headline: 'Ton titre ici', camera: 'still', transition: 'cut', layers }],
+    scenes: [{ start: 0, end: 4, headline: t('Ton titre ici'), camera: 'still', transition: 'cut', layers }],
   }, 3.5);
 }
 
@@ -380,7 +384,7 @@ export async function renderVideo({ plan, lines, lang, voice, brand = null, capt
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, Quality, canEncodeVideo, canEncodeAudio, registerAacEncoder } = await import('./video-export.js');
   const quality = new Quality('high');
   if (!('VideoEncoder' in window) || !(await canEncodeVideo('avc', { width: W, height: H, quality }))) {
-    throw new Error('Ce navigateur ne sait pas créer de MP4. Ouvre le studio dans une version récente de Chrome, Edge ou Safari.');
+    throw new Error(t('Ce navigateur ne sait pas créer de MP4. Ouvre le studio dans une version récente de Chrome, Edge ou Safari.'));
   }
   const look = await makeLook(plan.palette, brand);
 

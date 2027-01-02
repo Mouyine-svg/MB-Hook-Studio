@@ -1,8 +1,10 @@
 // Style de marque : couleurs, police et logo repris dans les vidéos animées.
 // Tout se règle dans le navigateur. Sans réglage, les vidéos gardent leur style automatique.
 
+import { t } from './i18n.js';
+
 const $ = (id) => document.getElementById(id);
-const FONTS = { moderne: 'Moderne', impact: 'Impact', elegante: 'Élégante', ronde: 'Ronde', pinceau: 'Pinceau' };
+const FONTS = { moderne: t('Moderne'), impact: 'Impact', elegante: t('Élégante'), ronde: t('Ronde'), pinceau: t('Pinceau') };
 const DEFAULT = { background: '#12101f', primary: '#8b5cf6', accent: '#fde047' };
 const COLORS = { brandBackground: 'background', brandPrimary: 'primary', brandAccent: 'accent' };
 const isHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -34,8 +36,8 @@ async function readLogo(file) {
   try {
     const img = new Image();
     img.src = url;
-    try { await img.decode(); } catch { throw new Error('Image illisible. Essaie avec un fichier PNG ou JPG.'); }
-    if (!img.naturalWidth || !img.naturalHeight) throw new Error('Ce fichier n’a pas de taille. Exporte ton logo en PNG.');
+    try { await img.decode(); } catch { throw new Error(t('Image illisible. Essaie avec un fichier PNG ou JPG.')); }
+    if (!img.naturalWidth || !img.naturalHeight) throw new Error(t('Ce fichier n’a pas de taille. Exporte ton logo en PNG.'));
     const k = Math.min(1, 1000 / Math.max(img.naturalWidth, img.naturalHeight));
     const w = Math.max(1, Math.round(img.naturalWidth * k)), h = Math.max(1, Math.round(img.naturalHeight * k));
     const full = Object.assign(document.createElement('canvas'), { width: w, height: h });
@@ -48,7 +50,7 @@ async function readLogo(file) {
       const x = i % w, y = (i / w) | 0;
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
     }
-    if (x1 < 0) throw new Error('Ce logo est entièrement transparent.');
+    if (x1 < 0) throw new Error(t('Ce logo est entièrement transparent.'));
     const cw = x1 - x0 + 1, ch = y1 - y0 + 1;
     const s = Math.min(1, LOGO.width / cw, LOGO.height / ch);
     const out = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(cw * s)), height: Math.max(1, Math.round(ch * s)) });
@@ -56,7 +58,7 @@ async function readLogo(file) {
     octx.imageSmoothingQuality = 'high';
     octx.drawImage(full, x0, y0, cw, ch, 0, 0, out.width, out.height);
     const data = out.toDataURL('image/png');
-    if (data.length > LOGO.maxChars) throw new Error('Ce logo est trop lourd. Choisis une version plus simple, avec moins de détails.');
+    if (data.length > LOGO.maxChars) throw new Error(t('Ce logo est trop lourd. Choisis une version plus simple, avec moins de détails.'));
     return data;
   } finally { URL.revokeObjectURL(url); }
 }
@@ -100,7 +102,7 @@ export async function initBrand(ctx) {
   }
   async function save(next) {
     const { data: rows, error: failed } = await ctx.supabase.from('profiles').update({ brand_style: next }).eq('id', ctx.userId).select('id');
-    if (failed || !rows?.length) { console.error(failed || 'Aucun profil modifié'); ctx.toast('L’enregistrement a échoué. Réessaie.'); return false; }
+    if (failed || !rows?.length) { console.error(failed || 'Aucun profil modifié'); ctx.toast(t('L’enregistrement a échoué. Réessaie.')); return false; }
     saved = next;
     fill();
     ctx.changed();
@@ -113,19 +115,19 @@ export async function initBrand(ctx) {
     const file = $('brandLogo').files[0];
     $('brandLogo').value = '';
     if (!file) return;
-    if (file.size > 10 * 1024 * 1024) return ctx.toast('Ce fichier dépasse 10 Mo.');
+    if (file.size > 10 * 1024 * 1024) return ctx.toast(t('Ce fichier dépasse 10 Mo.'));
     try { logo = await readLogo(file); dirty = true; refresh(); } catch (e) { console.error(e); ctx.toast(e.message); }
   });
   $('brandLogoRemove').addEventListener('click', () => { logo = null; $('brandLogoCard').checked = false; dirty = true; refresh(); });
   $('brandForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('brandSave').disabled = true;
-    if (await save(read())) ctx.toast('Style enregistré. Tes prochaines vidéos animées l’utiliseront.');
+    if (await save(read())) ctx.toast(t('Style enregistré. Tes prochaines vidéos animées l’utiliseront.'));
     $('brandSave').disabled = false;
   });
   $('brandReset').addEventListener('click', async () => {
     $('brandReset').disabled = true;
-    if (await save(null)) ctx.toast('Tes vidéos reprennent le style automatique.');
+    if (await save(null)) ctx.toast(t('Tes vidéos reprennent le style automatique.'));
     $('brandReset').disabled = false;
   });
   $('brandContent').classList.remove('hidden');

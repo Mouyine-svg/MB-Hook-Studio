@@ -1,6 +1,6 @@
 // Le site est toujours lu sur Internet : une mise à jour arrive donc tout de suite.
 // Seule la page « hors connexion » est gardée dans l'appareil.
-const CACHE = 'mb-hors-connexion-1';
+const CACHE = 'mb-hors-connexion-2';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.add(new Request('/hors-connexion.html', { cache: 'reload' }))));

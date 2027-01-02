@@ -1,5 +1,7 @@
 // Téléprompteur : le script défile pendant que l'on se filme.
 // Tout se passe dans l'appareil : rien n'est envoyé au serveur.
+import { t } from './i18n.js';
+
 const MAX_SECONDS = 600; // au-delà, un téléphone peut manquer de mémoire
 const SPEEDS = { min: 80, max: 260, step: 10 };
 const SIZES = { min: 20, max: 60, step: 4 };
@@ -39,33 +41,33 @@ const HTML = `
 <div class="tp-count" data-el="count" role="status" hidden></div>
 <div class="tp-bar">
   <div class="tp-row" data-el="settings">
-    <button data-do="slower" aria-label="Moins vite">−</button><span class="tp-val" data-el="speed"></span><button data-do="faster" aria-label="Plus vite">+</button>
-    <button data-do="smaller" aria-label="Texte plus petit">A−</button><button data-do="bigger" aria-label="Texte plus grand">A+</button>
+    <button data-do="slower" aria-label="${t('Moins vite')}">−</button><span class="tp-val" data-el="speed"></span><button data-do="faster" aria-label="${t('Plus vite')}">+</button>
+    <button data-do="smaller" aria-label="${t('Texte plus petit')}">A−</button><button data-do="bigger" aria-label="${t('Texte plus grand')}">A+</button>
   </div>
   <div class="tp-row">
     <button class="tp-main" data-el="start" data-do="start"></button>
     <button data-el="pause" data-do="pause" hidden></button>
-    <button data-el="restart" data-do="restart">Revenir au début</button>
-    <button data-do="close">Fermer</button>
+    <button data-el="restart" data-do="restart">${t('Revenir au début')}</button>
+    <button data-do="close">${t('Fermer')}</button>
   </div>
   <span data-el="clock" style="font-size:13px"></span>
 </div>
 <div class="tp-panel" data-el="choice">
-  <h2>Téléprompteur</h2>
-  <p>Ton script défile en haut de l'écran, près de l'objectif. Regarde le texte, tu sembleras regarder la caméra.</p>
-  <button class="tp-main" data-do="camera">Me filmer avec cet appareil</button>
-  <button data-do="only">Texte seul, je filme avec un autre appareil</button>
-  <p>Sur un téléphone, tiens-le à la verticale. La vidéo reste dans ton appareil : elle n'est pas envoyée au studio.</p>
+  <h2>${t('Téléprompteur')}</h2>
+  <p>${t('Ton script défile en haut de l\'écran, près de l\'objectif. Regarde le texte, tu sembleras regarder la caméra.')}</p>
+  <button class="tp-main" data-do="camera">${t('Me filmer avec cet appareil')}</button>
+  <button data-do="only">${t('Texte seul, je filme avec un autre appareil')}</button>
+  <p>${t('Sur un téléphone, tiens-le à la verticale. La vidéo reste dans ton appareil : elle n\'est pas envoyée au studio.')}</p>
   <p class="tp-error" data-el="error" role="alert"></p>
-  <button data-do="close">Fermer</button>
+  <button data-do="close">${t('Fermer')}</button>
 </div>
 <div class="tp-panel" data-el="review" hidden>
-  <h2>Ta prise est prête</h2>
+  <h2>${t('Ta prise est prête')}</h2>
   <video data-el="player" controls playsinline></video>
   <p data-el="note" role="status"></p>
-  <button class="tp-main" data-el="share" data-do="share" hidden>Enregistrer ou partager</button>
-  <a class="tp-btn tp-main" data-el="download">Télécharger la vidéo</a>
-  <div class="tp-row"><button data-do="retake">Refaire une prise</button><button data-el="leave" data-do="close">Fermer</button></div>
+  <button class="tp-main" data-el="share" data-do="share" hidden>${t('Enregistrer ou partager')}</button>
+  <a class="tp-btn tp-main" data-el="download">${t('Télécharger la vidéo')}</a>
+  <div class="tp-row"><button data-do="retake">${t('Refaire une prise')}</button><button data-el="leave" data-do="close">${t('Fermer')}</button></div>
 </div>`;
 
 /** Nombre de mots à dire. Le japonais, le chinois et le coréen se comptent en caractères. */
@@ -76,11 +78,11 @@ export function wordCount(text) {
 }
 
 function cameraError(e) {
-  if (['NotAllowedError', 'SecurityError'].includes(e.name)) return 'L’accès à la caméra ou au micro est refusé. Autorise-les pour ce site dans les réglages du navigateur, puis réessaie.';
-  if (['NotFoundError', 'OverconstrainedError'].includes(e.name)) return 'Aucune caméra ou aucun micro trouvé sur cet appareil. Tu peux utiliser « Texte seul ».';
-  if (['NotReadableError', 'AbortError'].includes(e.name)) return 'La caméra est déjà utilisée par une autre application. Ferme-la, puis réessaie.';
+  if (['NotAllowedError', 'SecurityError'].includes(e.name)) return t('L’accès à la caméra ou au micro est refusé. Autorise-les pour ce site dans les réglages du navigateur, puis réessaie.');
+  if (['NotFoundError', 'OverconstrainedError'].includes(e.name)) return t('Aucune caméra ou aucun micro trouvé sur cet appareil. Tu peux utiliser « Texte seul ».');
+  if (['NotReadableError', 'AbortError'].includes(e.name)) return t('La caméra est déjà utilisée par une autre application. Ferme-la, puis réessaie.');
   console.error(e);
-  return 'La caméra ne peut pas démarrer ici. Ouvre le site dans Chrome ou Safari, ou utilise « Texte seul ».';
+  return t('La caméra ne peut pas démarrer ici. Ouvre le site dans Chrome ou Safari, ou utilise « Texte seul ».');
 }
 
 export function openTeleprompter(lines) {
@@ -90,7 +92,7 @@ export function openTeleprompter(lines) {
   root.className = 'tp';
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-modal', 'true');
-  root.setAttribute('aria-label', 'Téléprompteur');
+  root.setAttribute('aria-label', t('Téléprompteur'));
   root.innerHTML = `<style>${CSS}</style>${HTML}`;
   const el = {};
   root.querySelectorAll('[data-el]').forEach((n) => { el[n.dataset.el] = n; });
@@ -123,8 +125,8 @@ export function openTeleprompter(lines) {
     el.mark.style.top = `${line + size * 0.35}px`;
     position = ratio * textLength();
     el.text.scrollTop = position;
-    el.speed.textContent = `${wpm} mots/min`;
-    if (state === 'idle') el.clock.textContent = `Durée estimée : ${clock(words / wpm * 60)}`;
+    el.speed.textContent = t('{0} mots/min', wpm);
+    if (state === 'idle') el.clock.textContent = t('Durée estimée : {0}', clock(words / wpm * 60));
   }
   function change(key, delta) {
     if (key === 'wpm') wpm = Math.min(SPEEDS.max, Math.max(SPEEDS.min, wpm + delta));
@@ -134,10 +136,10 @@ export function openTeleprompter(lines) {
   }
   function buttons() {
     const running = state === 'run';
-    el.start.textContent = state === 'count' ? 'Annuler' : running ? (withCamera ? 'Terminer la prise' : 'Arrêter') : (withCamera ? 'Filmer' : 'Démarrer');
+    el.start.textContent = state === 'count' ? t('Annuler') : running ? (withCamera ? t('Terminer la prise') : t('Arrêter')) : (withCamera ? t('Filmer') : t('Démarrer'));
     el.start.classList.toggle('tp-rec', withCamera && state !== 'count');
     el.pause.hidden = !running;
-    el.pause.textContent = scrolling ? 'Pause du texte' : 'Reprendre le texte';
+    el.pause.textContent = scrolling ? t('Pause du texte') : t('Reprendre le texte');
     el.restart.hidden = state !== 'idle';
   }
   function tick(now) {
@@ -154,7 +156,7 @@ export function openTeleprompter(lines) {
     }
     const elapsed = (now - startedAt) / 1000;
     el.clock.textContent = `${withCamera ? '● ' : ''}${clock(elapsed)}`;
-    if (withCamera && elapsed >= MAX_SECONDS) { interrupted = 'La prise s’est arrêtée à 10 minutes, la durée maximale.'; stop(); }
+    if (withCamera && elapsed >= MAX_SECONDS) { interrupted = t('La prise s’est arrêtée à 10 minutes, la durée maximale.'); stop(); }
   }
   async function keepAwake() {
     try {
@@ -181,10 +183,10 @@ export function openTeleprompter(lines) {
       for (const track of stream.getTracks()) {
         track.addEventListener('ended', () => {
           if (stream !== opened) return;
-          if (state === 'run') { interrupted = 'La caméra ou le micro s’est coupé. La prise s’arrête là.'; stop(); return; }
+          if (state === 'run') { interrupted = t('La caméra ou le micro s’est coupé. La prise s’arrête là.'); stop(); return; }
           closeCamera();
           reset();
-          el.error.textContent = 'La caméra ou le micro s’est coupé. Réessaie.';
+          el.error.textContent = t('La caméra ou le micro s’est coupé. Réessaie.');
           el.choice.hidden = false;
         });
       }
@@ -232,7 +234,7 @@ export function openTeleprompter(lines) {
         console.error(e);
         closeCamera();
         reset();
-        el.error.textContent = 'L’enregistrement ne peut pas démarrer dans ce navigateur. Essaie Chrome ou Safari, ou utilise « Texte seul ».';
+        el.error.textContent = t('L’enregistrement ne peut pas démarrer dans ce navigateur. Essaie Chrome ou Safari, ou utilise « Texte seul ».');
         el.choice.hidden = false;
         return;
       }
@@ -249,7 +251,7 @@ export function openTeleprompter(lines) {
     interrupted = '';
     const current = new MediaRecorder(stream, { ...(type ? { mimeType: type } : {}), videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 128_000 });
     current.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
-    current.onerror = (e) => { console.error(e); interrupted = 'L’enregistrement s’est interrompu. Vérifie la fin de la prise.'; stop(); };
+    current.onerror = (e) => { console.error(e); interrupted = t('L’enregistrement s’est interrompu. Vérifie la fin de la prise.'); stop(); };
     current.onstop = () => {
       if (closed) return;
       if (state === 'run') reset(); // arrêté par le navigateur
@@ -267,7 +269,7 @@ export function openTeleprompter(lines) {
   function review(result) {
     closeCamera();
     if (!result.size) {
-      el.error.textContent = 'Rien n’a été enregistré. Réessaie.';
+      el.error.textContent = t('Rien n’a été enregistré. Réessaie.');
       el.choice.hidden = false;
       return;
     }
@@ -282,8 +284,8 @@ export function openTeleprompter(lines) {
     const canShare = phone && navigator.canShare?.({ files: [new File([blob], fileName, { type: blob.type })] });
     el.share.hidden = !canShare;
     el.download.hidden = Boolean(canShare && navigator.standalone); // le téléchargement classique y marche mal
-    el.note.textContent = [interrupted, mp4 ? 'Enregistre-la avant de fermer.' : 'Enregistre-la avant de fermer. Ce navigateur crée un fichier WebM, que certaines applications refusent : utilise Chrome ou Safari à jour pour obtenir un MP4.'].filter(Boolean).join(' ');
-    el.leave.textContent = 'Fermer';
+    el.note.textContent = [interrupted, mp4 ? t('Enregistre-la avant de fermer.') : t('Enregistre-la avant de fermer. Ce navigateur crée un fichier WebM, que certaines applications refusent : utilise Chrome ou Safari à jour pour obtenir un MP4.')].filter(Boolean).join(' ');
+    el.leave.textContent = t('Fermer');
     el.review.hidden = false;
   }
   function dropTake() {
@@ -294,13 +296,13 @@ export function openTeleprompter(lines) {
     blob = null;
     url = '';
   }
-  function saved() { if (blob) blob.saved = true; el.leave.textContent = 'Fermer'; }
+  function saved() { if (blob) blob.saved = true; el.leave.textContent = t('Fermer'); }
   function close() {
     // Une prise non enregistrée serait perdue : on demande une deuxième fois.
     if (blob && !blob.saved && el.leave.dataset.sure !== '1') {
       el.leave.dataset.sure = '1';
-      el.leave.textContent = 'Fermer sans enregistrer';
-      el.note.textContent = 'Ta prise n’est pas encore enregistrée. Appuie encore sur « Fermer » pour la perdre.';
+      el.leave.textContent = t('Fermer sans enregistrer');
+      el.note.textContent = t('Ta prise n’est pas encore enregistrée. Appuie encore sur « Fermer » pour la perdre.');
       return;
     }
     // Pendant une prise, « Fermer » termine d'abord la prise au lieu de la perdre.
@@ -334,11 +336,11 @@ export function openTeleprompter(lines) {
     slower: () => change('wpm', -SPEEDS.step), faster: () => change('wpm', SPEEDS.step),
     smaller: () => change('size', -SIZES.step), bigger: () => change('size', SIZES.step),
     share: () => navigator.share({ files: [new File([blob], fileName, { type: blob.type })] }).then(saved)
-      .catch((e) => { if (e.name !== 'AbortError') { el.note.textContent = 'Le partage a échoué. Utilise « Télécharger la vidéo ».'; el.download.hidden = false; } }),
+      .catch((e) => { if (e.name !== 'AbortError') { el.note.textContent = t('Le partage a échoué. Utilise « Télécharger la vidéo ».'); el.download.hidden = false; } }),
     retake: () => {
       if (!blob.saved && el.review.dataset.sure !== '1') {
         el.review.dataset.sure = '1';
-        el.note.textContent = 'Cette prise n’est pas enregistrée. Appuie encore sur « Refaire une prise » pour la remplacer.';
+        el.note.textContent = t('Cette prise n’est pas enregistrée. Appuie encore sur « Refaire une prise » pour la remplacer.');
         return;
       }
       delete el.review.dataset.sure;
@@ -354,7 +356,7 @@ export function openTeleprompter(lines) {
   function onVisibility() {
     if (document.hidden) {
       if (state === 'count') reset();
-      else if (state === 'run' && withCamera) { interrupted = 'Tu as quitté la page : la prise s’est arrêtée à ce moment.'; stop(); }
+      else if (state === 'run' && withCamera) { interrupted = t('Tu as quitté la page : la prise s’est arrêtée à ce moment.'); stop(); }
     } else if (!closed && el.choice.hidden) keepAwake();
   }
   function onKey(e) {

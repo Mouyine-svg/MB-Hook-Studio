@@ -17,6 +17,24 @@
     <p>MB Hook Studio a besoin d'Internet. Vérifie ta connexion puis réessaie.</p>
     <button onclick="location.reload()">Réessayer</button>
   </main>
+  <script>
+    const TEXTS = {
+      en: ['No connection', 'MB Hook Studio needs the internet. Check your connection, then try again.', 'Try again'],
+      de: ['Keine Verbindung', 'MB Hook Studio braucht Internet. Prüfe deine Verbindung und versuche es noch einmal.', 'Noch einmal versuchen'],
+      es: ['Sin conexión', 'MB Hook Studio necesita internet. Revisa tu conexión y vuelve a intentarlo.', 'Reintentar'],
+      pt: ['Sem conexão', 'O MB Hook Studio precisa de internet. Verifique sua conexão e tente de novo.', 'Tentar de novo'],
+      ja: ['接続がありません', 'MB Hook Studioにはインターネット接続が必要です。接続を確認して、もう一度試してください。', 'もう一度試す'],
+      ko: ['연결되지 않음', 'MB Hook Studio에는 인터넷이 필요해요. 연결을 확인하고 다시 시도하세요.', '다시 시도'],
+    };
+    let lang = '';
+    try { lang = localStorage.getItem('mb_lang') || ''; } catch { /* stockage bloqué */ }
+    if (!lang) lang = (navigator.languages || []).map((l) => l.slice(0, 2)).find((l) => l === 'fr' || TEXTS[l]) || 'en';
+    if (TEXTS[lang]) {
+      document.documentElement.lang = lang;
+      document.title = `${TEXTS[lang][0]} — MB Hook Studio`;
+      ['h1', 'p', 'button'].forEach((tag, i) => { document.querySelector(tag).textContent = TEXTS[lang][i]; });
+    }
+  </script>
   <script>addEventListener('online', () => location.reload());</script>
 </body>
 </html>

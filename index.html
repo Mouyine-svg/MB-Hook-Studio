@@ -70,6 +70,14 @@
     .prompteur .bas span { padding: 7px 12px; border-radius: 9px; background: #27272a; } .prompteur .bas .rec { background: #b91c1c; }
     @keyframes defile { 0%, 8% { transform: translateY(0); } 92%, 100% { transform: translateY(-62%); } }
 
+    .demo { position: relative; border-radius: 20px; overflow: hidden; border: 1px solid var(--line); background: #0c0b12; aspect-ratio: 16 / 9; }
+    .demo video { width: 100%; height: 100%; display: block; scroll-margin-top: 84px; }
+    .demo .btn { position: absolute; left: 50%; bottom: 13%; transform: translateX(-50%); white-space: nowrap; }
+    .chapitres { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+    .chapitres button { min-height: 44px; padding: 0 16px; border-radius: 12px; background: #18181b; border: 1px solid var(--line); color: #e4e4e7; font-size: .92rem; }
+    .chapitres button:hover { border-color: #8b5cf6; }
+    .chapitres button[aria-current="true"] { border-color: #8b5cf6; background: rgba(124, 58, 237, .18); color: #fff; }
+    .chapitres span { color: var(--vt); font-variant-numeric: tabular-nums; margin-right: 4px; }
     .bande { background: #0f0f12; border-top: 1px solid #1f1f23; border-bottom: 1px solid #1f1f23; }
     .cote { display: grid; gap: 36px; align-items: center; }
     .langues { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -126,6 +134,7 @@
         <span class="nom" style="white-space:nowrap">MB Hook <span class="nom-long text-violet-400">Studio</span></span>
       </a>
       <nav class="hidden-mobile flex items-center gap-6 text-sm text-zinc-400" aria-label="Sections">
+        <a href="#demo" class="hover:text-white transition">Démo</a>
         <a href="#accroche" class="hover:text-white transition">Accroche</a>
         <a href="#video" class="hover:text-white transition">Vidéo</a>
         <a href="#doublage" class="hover:text-white transition">Doublage</a>
@@ -148,7 +157,7 @@
       <p class="lead">MB Hook Studio écrit ton script sans clichés et note ton accroche sur 100. Ensuite, filme-toi avec le téléprompteur, ou laisse le studio créer une vidéo animée avec voix-off et sous-titres.</p>
       <div class="actions">
         <button id="heroCtaBtn" class="btn">Commencer gratuitement</button>
-        <a href="#accroche" class="btn gris">Voir un exemple</a>
+        <a href="#demo" class="btn gris">Voir la démo (3 min)</a>
       </div>
       <p class="petit">3 essais gratuits, sans carte bancaire.</p>
       <button type="button" data-install class="hidden text-sm text-violet-400 hover:underline">Installer l'application</button>
@@ -162,8 +171,36 @@
     </figure>
   </section>
 
+  <!-- VIDÉO DE PRÉSENTATION -->
+  <section id="demo" class="bande bloc">
+    <div class="w">
+      <div class="tete">
+        <h2>Tout le studio en 3 minutes</h2>
+        <p class="lead">Suis une idée, du premier brouillon à la vidéo terminée. Touche un chapitre pour aller droit à ce qui t'intéresse.</p>
+      </div>
+      <div class="demo">
+        <video id="demoVideo" controls playsinline preload="none" poster="./presentation.jpg" width="1920" height="1080" aria-label="Présentation complète de MB Hook Studio, avec voix et sous-titres en français">
+          <source src="./presentation-mobile.mp4" type="video/mp4" media="(max-width: 700px)" />
+          <source src="./presentation.mp4" type="video/mp4" />
+        </video>
+        <button id="demoPlay" type="button" class="btn">▶ Lancer la présentation</button>
+      </div>
+      <ul class="chapitres" aria-label="Chapitres de la présentation">
+        <li><button type="button" data-demo="12.3"><span>0:12</span> Ton analyse</button></li>
+        <li><button type="button" data-demo="35.5"><span>0:35</span> Voix et style</button></li>
+        <li><button type="button" data-demo="49.6"><span>0:49</span> Idées</button></li>
+        <li><button type="button" data-demo="60.6"><span>1:00</span> Script et accroches</button></li>
+        <li><button type="button" data-demo="95.4"><span>1:35</span> Téléprompteur</button></li>
+        <li><button type="button" data-demo="108.9"><span>1:48</span> Vidéo animée</button></li>
+        <li><button type="button" data-demo="143.7"><span>2:23</span> Suivi</button></li>
+        <li data-chapitre-doublage><button type="button" data-demo="162.3"><span>2:42</span> Doublage</button></li>
+      </ul>
+      <p class="petit" style="margin-top:20px">Ce sont les vrais écrans de l'application, avec des textes, des chiffres et des dessins d'exemple. La voix est générée par IA. Sur téléphone, passe en plein écran pour mieux lire.</p>
+    </div>
+  </section>
+
   <!-- ACCROCHE ET SCORE -->
-  <section id="accroche" class="bande bloc">
+  <section id="accroche" class="bloc">
     <div class="w">
       <div class="tete">
         <h2>Sache ce qui freine ton accroche avant de publier</h2>
@@ -190,7 +227,7 @@
   </section>
 
   <!-- FILMER OU ANIMER -->
-  <section id="video" class="bloc">
+  <section id="video" class="bande bloc">
     <div class="w">
       <div class="tete">
         <h2>Devant la caméra ou sans te montrer, c'est toi qui choisis</h2>
@@ -231,7 +268,7 @@
   </section>
 
   <!-- DOUBLAGE -->
-  <section id="doublage" class="bande bloc">
+  <section id="doublage" class="bloc">
     <div class="w cote">
       <div class="space-y-5">
         <h2>Une vidéo, 7 langues, et toujours ta voix</h2>
@@ -252,7 +289,7 @@
   </section>
 
   <!-- RÉGULARITÉ -->
-  <section id="regularite" class="bloc">
+  <section id="regularite" class="bande bloc">
     <div class="w cote">
       <div class="space-y-5">
         <h2>Un plan pour publier régulièrement, adapté à ton temps</h2>
@@ -288,7 +325,7 @@
   </section>
 
   <!-- AUSSI DANS LE STUDIO -->
-  <section class="w" style="padding-bottom:clamp(56px,8vw,104px)">
+  <section class="w bloc">
     <h2 style="margin-bottom:28px">Et pour le reste de ton travail</h2>
     <dl class="outils">
       <div><dt>Profil de voix</dt><dd>Colle 2 ou 3 de tes textes : le studio imite ton ton et ton rythme.</dd></div>
@@ -558,6 +595,25 @@
     heroVideo.addEventListener('pause', () => { heroVideoBtn.textContent = 'Lire'; });
     heroVideoBtn.addEventListener('click', () => { if (heroVideo.paused) heroVideo.play().catch(() => {}); else heroVideo.pause(); });
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) heroVideo.play().catch(() => {});
+
+    // Vidéo de présentation : rien n'est téléchargé avant le premier clic.
+    const demoVideo = document.getElementById('demoVideo');
+    const demoPlay = document.getElementById('demoPlay');
+    const demoChapters = [...document.querySelectorAll('[data-demo]')];
+    const playDemo = () => demoVideo.play().catch(() => {});
+    demoVideo.controls = false; // le grand bouton suffit avant la lecture
+    demoPlay.addEventListener('click', playDemo);
+    demoVideo.addEventListener('play', () => { demoVideo.controls = true; demoPlay.classList.add('hidden'); heroVideo.pause(); });
+    demoChapters.forEach((b) => b.addEventListener('click', () => {
+      const go = () => { demoVideo.currentTime = Number(b.dataset.demo) + 0.1; };
+      if (demoVideo.readyState) go(); else demoVideo.addEventListener('loadedmetadata', go, { once: true });
+      playDemo();
+      demoVideo.scrollIntoView({ block: 'nearest' });
+    }));
+    demoVideo.addEventListener('timeupdate', () => {
+      const now = demoChapters.findLast((b) => demoVideo.currentTime >= Number(b.dataset.demo));
+      demoChapters.forEach((b) => b.setAttribute('aria-current', b === now));
+    });
 
     // Estimation du mois. Mêmes chiffres que plans.ts.
     const PLANS = [['Essentiel', 2100], ['Créateur', 16500], ['Pro', 36000]];

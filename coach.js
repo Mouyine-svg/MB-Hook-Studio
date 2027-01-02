@@ -23,6 +23,27 @@ const wishText = (a) => label(a, 'wish').replace(' par', `${a.wish === 7 ? ' vid
 /** Les réponses lues dans la base ne servent que si elles correspondent toutes aux questions. */
 export const isComplete = (a) => Boolean(a) && asked(a).every((q) => q.options.some(([v]) => v === a[q.id]));
 
+// Scripts adaptés -------------------------------------------------------------------
+const GUIDES = {
+  ideas: { ideas: 'angles faciles à décliner' },
+  script: { script: 'phrases prêtes à dire', ideas: 'sujets faciles à raconter' },
+  film: { script: 'peu de plans, un seul lieu', ideas: 'tournables dans un seul lieu' },
+  time: { script: 'faisable en une prise', ideas: 'faisables en une prise' },
+  drive: { script: 'ton simple, facile à assumer', ideas: 'sujets faciles à assumer' },
+  results: { script: '3 types d’accroches différents', ideas: 'problèmes précis de ton public' },
+};
+const CAMERA = { face: 'face caméra', noface: 'sans montrer ton visage' };
+/** Ce que le studio demande à l'écriture, et sa version lisible par le client. */
+export function scriptGuide(a, face) {
+  const short = a.blocker === 'time' || a.hours < 2 || a.time > 3; // peu de temps par semaine, ou vidéos très longues à faire
+  const camera = CAMERA[face];
+  return {
+    guide: { length: short ? 'short' : 'normal', camera: camera ? face : '', blocker: a.blocker },
+    script: [short ? '20 à 30 secondes' : '45 à 60 secondes', camera, GUIDES[a.blocker].script].filter(Boolean).join(' · '),
+    ideas: [GUIDES[a.blocker].ideas, camera].filter(Boolean).join(' · '),
+  };
+}
+
 // Analyse --------------------------------------------------------------------------
 const hoursText = (h) => (h < 1 ? `${Math.round(h * 60)} minutes` : `${h.toLocaleString('fr-FR')} h`);
 
@@ -90,7 +111,7 @@ export function analyse(input) {
 }
 
 /** Sept jours concrets. « free » : on ne propose pas ce qui est payant ni plus d'un essai gratuit. */
-export function buildPlan(a, { free = false, trials = 3, goal } = {}) {
+export function buildPlan(a, { free = false, trials = 3, goal, face } = {}) {
   const { goal: advised, weakest } = analyse(a);
   const plan = Array.from({ length: 7 }, () => []);
   const canWrite = !free || trials > 0;
@@ -101,7 +122,7 @@ export function buildPlan(a, { free = false, trials = 3, goal } = {}) {
     : { text: `Génère 10 idées et garde les ${Math.max(3, Math.min(week, 10))} qui te parlent le plus.`, tab: 'ideas' });
   plan[0].push(canWrite ? { text: `Écris le script de la meilleure idée dans le Studio${free ? ' (1 essai gratuit)' : ''}.`, tab: 'studio' }
     : { text: 'Écris toi-même le script de la meilleure idée : une accroche, 3 points, une phrase de fin.' });
-  plan[1].push({ text: 'Filme cette vidéo avec le téléprompteur : colle ton script dans le Studio, puis lance-le. Deux prises au maximum.', tab: 'studio' });
+  plan[1].push(face === 'noface' ? { text: 'Fais cette vidéo sans te montrer : ta voix, avec des plans de tes mains, d’objets ou de ton écran. Deux prises au maximum.' } : { text: 'Filme cette vidéo avec le téléprompteur : colle ton script dans le Studio, puis lance-le. Deux prises au maximum.', tab: 'studio' });
   plan[2].push(week > 1 ? { text: 'Écris d’un coup les scripts des prochaines vidéos, sans filmer. Une seule tâche à la fois.' }
     : { text: 'Relis ton accroche à voix haute. Si elle dépasse 3 secondes, raccourcis-la.' });
   plan[3].push({
@@ -158,7 +179,7 @@ const MAIN = 'px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 text-sm fon
 const SOFT = 'px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-xs disabled:opacity-60';
 
 /**
- * ctx : { supabase, userId, toast, switchTab, loadStats, data(), setGoal(n) }
+ * ctx : { supabase, userId, toast, switchTab, loadStats, data(), setGoal(n), changed() }
  * data() : { projects, activity, dubs, goal, free, trials }
  */
 export async function initCoach(ctx) {
@@ -180,6 +201,7 @@ export async function initCoach(ctx) {
     state = next;
     if (goal) ctx.setGoal(goal);
     renderCard();
+    ctx.changed?.();
     return true;
   }
 
@@ -227,7 +249,7 @@ export async function initCoach(ctx) {
     const ok = await save({
       answers: clean, doneAt: now.toISOString(), since: state?.since || dayKey(now),
       previousScore: done() ? analyse(state.answers).score : null,
-      planStart: dayKey(now), ticks: [], weeks: state?.weeks || {}, score,
+      planStart: dayKey(now), ticks: [], weeks: state?.weeks || {}, score, ...(state?.face ? { face: state.face } : {}),
     }, goal).catch((e) => { console.error(e); return false; });
     saving = false;
     if (!ok) {
@@ -267,7 +289,7 @@ export async function initCoach(ctx) {
     const d = ctx.data();
     const start = fromKey(state.planStart);
     const today = daysBetween(start, new Date());
-    const plan = buildPlan(state.answers, d);
+    const plan = buildPlan(state.answers, { ...d, face: state.face });
     const ticks = state.ticks || [];
     const over = today > 6;
     return `<div class="p-5 rounded-2xl glass space-y-3">
@@ -362,7 +384,7 @@ export async function initCoach(ctx) {
     else if (ready && reviewReady() && !reviewOf(lastWeek().start)) { text = '🧭 Ton bilan de la semaine dernière est prêt.'; button = 'Voir'; }
     else if (ready) {
       const today = daysBetween(fromKey(state.planStart), new Date());
-      if (today >= 0 && today < 7 && !(state.ticks || []).includes(today)) text = `🧭 Jour ${today + 1} sur 7 : ${buildPlan(state.answers, ctx.data())[today].map((t) => t.text).join(' ')}`;
+      if (today >= 0 && today < 7 && !(state.ticks || []).includes(today)) text = `🧭 Jour ${today + 1} sur 7 : ${buildPlan(state.answers, { ...ctx.data(), face: state.face })[today].map((t) => t.text).join(' ')}`;
     }
     card.classList.toggle('hidden', !text);
     $('coachCardText').textContent = text;
@@ -410,6 +432,9 @@ export async function initCoach(ctx) {
       if (document.activeElement?.id !== 'reviewInput') render(); // ne pas effacer une saisie en cours
     },
     refresh: renderCard,
+    /** Les consignes d'écriture tirées des réponses, ou null sans questionnaire. */
+    guide: () => (done() ? { ...scriptGuide(state.answers, state.face), face: state.face || '' } : null),
+    setFace: (face) => save({ ...state, face }),
     /** Première connexion : le questionnaire s'ouvre une seule fois. */
     welcome() { if (ready && !done() && !state?.skippedAt) openQuestions(); },
   };

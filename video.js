@@ -4,6 +4,11 @@ const W = 1080, H = 1920, FPS = 30;
 const LAYER = 900; // taille de travail d'un calque, en pixels
 const FADE = 0.4; // durée d'une transition, en secondes
 const TAIL = 0.6; // petit silence à la fin
+// Police du style de marque : [fichier, nom, taille]. Les lettres qu'elle n'a pas viennent de la police habituelle.
+const BRAND_FONTS = {
+  impact: ['police-impact.woff2', 'MB Impact', 1.12], elegante: ['police-elegante.woff2', 'MB Elegante', 1.05],
+  ronde: ['police-ronde.woff2', 'MB Ronde', 1.08], pinceau: ['police-pinceau.woff2', 'MB Pinceau', 1.35],
+};
 const FONT = '"MB Video", "Segoe UI", system-ui, "Hiragino Sans", "Noto Sans CJK JP", sans-serif';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -131,7 +136,7 @@ function makeCaptions(words, lang) {
 }
 
 // Dessin d'une image ------------------------------------------------------------
-function fitLines(ctx, words, size, maxWidth, maxLines, lang) {
+function fitLines(ctx, words, size, maxWidth, maxLines, lang, font) {
   const wrap = (limit, space) => {
     const rows = [];
     for (const word of words) {
@@ -143,7 +148,7 @@ function fitLines(ctx, words, size, maxWidth, maxLines, lang) {
     return rows;
   };
   for (let s = size; ; s -= 4) {
-    ctx.font = `800 ${s}px ${FONT}`;
+    ctx.font = `800 ${s}px ${font.family}`;
     const space = lang === 'ja' ? 0 : ctx.measureText(' ').width * 1.15; // le japonais s'écrit sans espaces
     let rows = wrap(maxWidth, space);
     if (s > 40 && (rows.length > maxLines || rows.some((r) => r.width > maxWidth))) continue;
@@ -157,8 +162,8 @@ function fitLines(ctx, words, size, maxWidth, maxLines, lang) {
   }
 }
 
-function drawText(ctx, words, { y, size, maxLines, style, lang }) {
-  const { rows, size: s } = fitLines(ctx, words, size, W - 150, maxLines, lang);
+function drawText(ctx, words, { y, size, maxLines, style, lang, font }) {
+  const { rows, size: s } = fitLines(ctx, words, Math.round(size * font.scale), W - 150, maxLines, lang, font);
   const height = s * 1.16;
   ctx.textBaseline = 'middle';
   ctx.textAlign = 'center';
@@ -226,7 +231,7 @@ function drawLayer(ctx, layer, i, count, age, length, t) {
   ctx.restore();
 }
 
-function drawScene(ctx, scene, t, palette, lang) {
+function drawScene(ctx, scene, t, { palette, lang, font, logo }) {
   const age = t - scene.start;
   const length = scene.end - scene.start;
   const k = easeInOut(age / length);
@@ -246,16 +251,31 @@ function drawScene(ctx, scene, t, palette, lang) {
   const words = splitWords(scene.headline, lang).map((text, i) => ({ text, i }));
   if (!words.length) return;
   drawText(ctx, words, {
-    y: statement ? 860 : 310, size: statement ? 190 : 104, maxLines: statement ? 5 : 2, lang,
+    // Le titre descend un peu pour laisser sa place au logo.
+    y: statement ? 860 : logo ? 350 : 310, size: statement ? 190 : logo ? 92 : 104, maxLines: statement ? 5 : 2, lang, font,
     style: ({ i }) => {
       const p = (age - 0.1 - i * (statement ? 0.16 : 0.07)) / 0.4;
-      return { alpha: clamp(p * 3), scale: Math.max(0.01, backOut(p)), color: statement && i % 2 ? palette.accent : '#ffffff' };
+      return { alpha: clamp(p * 3), scale: Math.max(0.01, backOut(p)), color: statement && i % 2 ? palette.text : '#ffffff' };
     },
   });
 }
 
+/** Le logo, en haut au centre, fixe pendant toute la vidéo. */
+function drawLogo(ctx, { image, card }) {
+  const k = Math.min(420 / image.naturalWidth, 100 / image.naturalHeight);
+  const w = image.naturalWidth * k, h = image.naturalHeight * k;
+  const x = (W - w) / 2, y = 190 - h / 2;
+  if (card) {
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.roundRect(x - 24, y - 14, w + 48, h + 28, 24);
+    ctx.fill();
+  }
+  ctx.drawImage(image, x, y, w, h);
+}
+
 function drawFrame(ctx, video, t) {
-  const { scenes, palette, captions, lang } = video;
+  const { scenes, palette, captions, lang, font, logo } = video;
   drawBackground(ctx, palette, t);
   const i = Math.max(0, scenes.findLastIndex((s) => t >= s.start));
   const scene = scenes[i], before = scenes[i - 1];
@@ -266,7 +286,7 @@ function drawFrame(ctx, video, t) {
     ctx.translate(W / 2 + dx, H / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-W / 2, -H / 2);
-    drawScene(ctx, s, t, palette, lang);
+    drawScene(ctx, s, t, video);
     ctx.restore();
   };
   if (p < 1) {
@@ -275,22 +295,75 @@ function drawFrame(ctx, video, t) {
     else { layer(before, 1 - p, 0, 1); layer(scene, p, 0, 1); }
   } else layer(scene, 1, 0, 1);
 
+  if (logo) drawLogo(ctx, logo);
   const caption = captions.find((c) => t >= c.start && t < c.end);
   if (caption) {
     const pop = backOut((t - caption.start) / 0.18);
     drawText(ctx, caption.words, {
-      y: 1490, size: 80, maxLines: 1, lang,
+      y: 1490, size: 80, maxLines: 1, lang, font,
       style: (w) => {
         const next = caption.words[caption.words.indexOf(w) + 1];
         const active = t >= w.start && t < (next?.start ?? Infinity);
-        return { alpha: 1, scale: (0.9 + 0.1 * pop) * (active ? 1.03 : 1), color: active ? palette.accent : '#ffffff' };
+        return { alpha: 1, scale: (0.9 + 0.1 * pop) * (active ? 1.03 : 1), color: active ? palette.text : '#ffffff' };
       },
     });
   }
 }
 
+// Style de marque -----------------------------------------------------------------
+/** Éclaircit une couleur trop sombre pour être lue dans son contour noir. */
+function readable(hex) {
+  const rgb = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const light = (c) => c.map((v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; })
+    .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  for (let part = 0; ; part += 0.05) {
+    const c = rgb.map((v) => Math.round(v + (255 - v) * Math.min(1, part)));
+    if (light(c) >= 0.32 || part >= 1) return `#${c.map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+  }
+}
+/** Couleurs, police et logo de la vidéo. Sans style de marque : ceux d'origine. */
+async function makeLook(palette, brand) {
+  const colors = brand?.palette || palette;
+  const look = { palette: { ...colors, text: brand?.palette ? readable(colors.accent) : colors.accent }, font: { family: FONT, scale: 1 }, logo: null };
+  await loadFont();
+  const choice = BRAND_FONTS[brand?.font];
+  if (choice) {
+    try {
+      const [file, name, scale] = choice;
+      if (![...document.fonts].some((f) => f.family.replace(/["']/g, '') === name)) document.fonts.add(await new FontFace(name, `url(./${file})`, { weight: '800' }).load());
+      look.font = { family: `"${name}", ${FONT}`, scale };
+    } catch (e) { console.error(e); } // la police habituelle prend le relais
+  }
+  if (brand?.logo) {
+    const image = new Image();
+    image.src = brand.logo;
+    try { await image.decode(); look.logo = { image, card: brand.logoCard }; } catch (e) { console.error(e); }
+  }
+  return look;
+}
+
+const SAMPLE = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 1000'>
+  <g data-in='fade'><circle cx='500' cy='520' r='360' fill='PRIMARY' opacity='0.35'/></g>
+  <g data-in='fade'><rect x='330' y='190' width='340' height='640' rx='56' fill='#f4f4f5'/><rect x='356' y='222' width='288' height='576' rx='36' fill='PRIMARY'/></g>
+  <g data-in='fade'><circle cx='500' cy='500' r='92' fill='ACCENT'/><path d='M472 448 L472 552 L556 500 Z' fill='#18181b'/></g></svg>`;
+/** Dessine une image d'exemple avec le style choisi, comme dans une vraie vidéo. */
+export async function drawPreview(canvas, brand, isCurrent = () => true) {
+  const look = await makeLook({ background: '#12101f', background2: '#2a1a4a', primary: '#8b5cf6', accent: '#fde047' }, brand);
+  const svg = SAMPLE.replaceAll('PRIMARY', look.palette.primary).replaceAll('ACCENT', look.palette.accent);
+  const layers = (await Promise.all(splitLayers(svg).map(rasterize))).filter(Boolean);
+  if (!isCurrent()) return; // un réglage plus récent est déjà en cours de dessin
+  const words = ['Tes', 'vidéos,', 'ton', 'style'].map((text, i) => ({ text, line: 0, start: i, end: i + 1 }));
+  Object.assign(canvas, { width: W, height: H });
+  drawFrame(canvas.getContext('2d', { alpha: false }), {
+    ...look, lang: 'fr', captions: [{ words, start: 0, end: 4 }],
+    scenes: [{ start: 0, end: 4, headline: 'Ton titre ici', camera: 'still', transition: 'cut', layers }],
+  }, 3.5);
+}
+
 // Fabrication du fichier -----------------------------------------------------------
-async function loadFont() {
+let fontReady = null;
+const loadFont = () => (fontReady ??= readFont());
+async function readFont() {
   const files = { 'video-police.woff2': 'U+0000-00FF,U+0131,U+0152-0153,U+2000-206F,U+20AC,U+2122', 'video-police-ext.woff2': 'U+0100-02BA,U+1E00-1E9F,U+1EF2-1EFF' };
   await Promise.all(Object.entries(files).map(async ([file, unicodeRange]) => {
     try { document.fonts.add(await new FontFace('MB Video', `url(./${file})`, { weight: '800', unicodeRange }).load()); }
@@ -300,15 +373,16 @@ async function loadFont() {
 
 /**
  * Crée le fichier MP4.
+ * brand : style de marque { palette, font, logo, logoCard } ou null.
  * plan : { palette, scenes } rendu par video-create. voice : { audio: ArrayBuffer, timing } ou null (vidéo muette).
  */
-export async function renderVideo({ plan, lines, lang, voice, captions = true, onProgress = () => {} }) {
+export async function renderVideo({ plan, lines, lang, voice, brand = null, captions = true, onProgress = () => {} }) {
   const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, Quality, canEncodeVideo, canEncodeAudio, registerAacEncoder } = await import('./video-export.js');
   const quality = new Quality('high');
   if (!('VideoEncoder' in window) || !(await canEncodeVideo('avc', { width: W, height: H, quality }))) {
     throw new Error('Ce navigateur ne sait pas créer de MP4. Ouvre le studio dans une version récente de Chrome, Edge ou Safari.');
   }
-  await loadFont();
+  const look = await makeLook(plan.palette, brand);
 
   let sound = null;
   if (voice) {
@@ -326,7 +400,7 @@ export async function renderVideo({ plan, lines, lang, voice, captions = true, o
     start: s.first_line === 0 ? 0 : Math.max(0, words.find((w) => w.line >= s.first_line).start - 0.15),
   }));
   scenes.forEach((s, i) => { s.end = scenes[i + 1]?.start ?? total; });
-  const video = { palette: plan.palette, scenes, lang, captions: captions ? makeCaptions(words, lang) : [] };
+  const video = { ...look, scenes, lang, captions: captions ? makeCaptions(words, lang) : [] };
 
   const canvas = Object.assign(document.createElement('canvas'), { width: W, height: H });
   const ctx = canvas.getContext('2d', { alpha: false });

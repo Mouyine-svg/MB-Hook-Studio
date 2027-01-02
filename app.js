@@ -28,6 +28,7 @@ let hookIndex = 0;
 let dubSeconds = 0;
 let dubTimer = null;
 let coach = null; // questionnaire et analyse, chargés au démarrage
+let brand = null; // style de marque, chargé au démarrage
 
 const isPaid = () => profile.license_tier !== 'free';
 const getKey = (name) => localStorage.getItem(`mb_${user.id}_${name}`) || '';
@@ -88,6 +89,7 @@ function switchTab(tab) {
   if (window.innerWidth < 768) $('sidebar').classList.add('hidden');
   if (tab === 'dashboard') loadStats();
   if (tab === 'coach') coach?.open();
+  if (tab === 'brand') brand?.open();
   if (tab === 'dubbing') refreshDubbing(); else clearTimeout(dubTimer);
 }
 document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
@@ -311,6 +313,33 @@ document.querySelectorAll('.period-btn').forEach((btn) => btn.addEventListener('
 }));
 
 // Studio -----------------------------------------------------------------------
+const adaptOn = () => localStorage.getItem(`mb_${user.id}_adapt`) !== 'off';
+/** Les consignes tirées du questionnaire. Sans réponses ou si le client les a coupées, rien ne change. */
+function writingGuide() {
+  const g = coach?.guide?.();
+  return g && adaptOn() ? g.guide : undefined;
+}
+function renderAdapt() {
+  const g = coach?.guide?.();
+  const on = Boolean(g) && adaptOn();
+  for (const id of ['adaptBox', 'adaptIdeas']) $(id).classList.toggle('hidden', !g);
+  if (!g) return;
+  for (const id of ['adaptToggle', 'adaptIdeasToggle']) $(id).checked = on;
+  $('adaptText').textContent = on ? g.script : 'Script standard, de 45 à 60 secondes.';
+  $('adaptIdeasText').textContent = on ? g.ideas : 'Idées standard.';
+  $('adaptFaceRow').classList.toggle('hidden', !on);
+  $('adaptFace').value = g.face;
+}
+for (const id of ['adaptToggle', 'adaptIdeasToggle']) $(id).addEventListener('change', (e) => {
+  localStorage.setItem(`mb_${user.id}_adapt`, e.target.checked ? 'on' : 'off');
+  renderAdapt();
+});
+$('adaptFace').addEventListener('change', async () => {
+  $('adaptFace').disabled = true;
+  if (!await coach.setFace($('adaptFace').value)) toast('L’enregistrement a échoué. Réessaie.');
+  $('adaptFace').disabled = false;
+  renderAdapt();
+});
 function detectCliches(text) {
   const pattern = CLICHES.map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]").replace(/ /g, '[\\s-]+')).join('|');
   const re = new RegExp(pattern, 'gi');
@@ -405,7 +434,7 @@ $('generateBtn').addEventListener('click', () => busy($('generateBtn'), 'Écritu
   $('highlightedText').innerHTML = found.html;
   say('studioMsg', '');
   try {
-    const r = await callFunction('generate', { kind: 'script', idea: raw, niche: $('niche').value, market: $('market').value, geminiKey: getKey('key_gemini') });
+    const r = await callFunction('generate', { kind: 'script', idea: raw, guide: writingGuide(), niche: $('niche').value, market: $('market').value, geminiKey: getKey('key_gemini') });
     current = { raw, hooks: (r.hooks || []).slice(0, 3), reviews: (r.reviews || []).slice(0, 3), cta: r.cta || '', cliches: found.count };
     // L'accroche la mieux notée est choisie d'office.
     hookIndex = 0;
@@ -553,7 +582,18 @@ function updateVideoCard() {
   $('videoCost').textContent = !ready ? '' : price ? `${fmt(price)} crédits maximum` : '0 crédit';
   $('videoRedrawBtn').classList.toggle('hidden', !ready || !savedScenes());
   $('videoRedrawBtn').textContent = user && getKey('key_gemini') ? 'Changer les dessins' : `Changer les dessins (${VIDEO_COST} crédits)`;
+  renderBrandLine();
 }
+/** Rappelle le style appliqué, et prévient si les dessins gardés ont d'autres couleurs. */
+function renderBrandLine() {
+  const b = brand?.get();
+  const used = [b?.palette && 'couleurs', b?.font !== 'moderne' && b && 'police', b?.logo && 'logo'].filter(Boolean);
+  $('videoBrandText').textContent = b ? `Ton style de marque est appliqué : ${used.join(', ')}.` : 'Style automatique, adapté au sujet.';
+  const kept = user && b?.palette && spokenLines().length ? savedScenes()?.palette : null;
+  const differ = kept && ['background', 'primary', 'accent'].some((k) => String(kept[k]).toLowerCase() !== b.palette[k].toLowerCase());
+  $('videoBrandNote').classList.toggle('hidden', !differ);
+}
+$('videoBrandBtn').addEventListener('click', () => { switchTab('brand'); window.scrollTo(0, 0); });
 function videoProgress(ratio) {
   $('videoBar').classList.toggle('hidden', ratio === null);
   $('videoBar').firstElementChild.style.width = `${Math.round((ratio || 0) * 100)}%`;
@@ -571,6 +611,7 @@ async function makeVideo(redraw) {
   const lang = videoLang();
   const id = voiceId();
   const captions = $('videoCaptions').checked;
+  const style = brand?.get() || null;
   try {
     let voice = null;
     if (withVoice) {
@@ -583,13 +624,13 @@ async function makeVideo(redraw) {
     let plan = redraw ? null : savedScenes();
     if (!plan) {
       say('videoMsg', 'Étape 2 sur 3 : dessin des scènes. Cela peut prendre 2 minutes, garde cette page ouverte.');
-      plan = await callFunction('video-create', { lines, geminiKey: getKey('key_gemini') });
+      plan = await callFunction('video-create', { lines, palette: style?.palette || undefined, geminiKey: getKey('key_gemini') });
       try { localStorage.setItem(`mb_${user.id}_video`, JSON.stringify({ text, plan })); } catch (e) { console.error(e); }
     }
     say('videoMsg', 'Étape 3 sur 3 : montage de la vidéo. Garde cette page au premier plan.');
     videoProgress(0);
     const { renderVideo } = await import('./video.js');
-    videoBlob = await renderVideo({ plan, lines, lang, voice, captions, onProgress: videoProgress });
+    videoBlob = await renderVideo({ plan, lines, lang, voice, brand: style, captions, onProgress: videoProgress });
     if (videoUrl) URL.revokeObjectURL(videoUrl);
     videoUrl = URL.createObjectURL(videoBlob);
     $('videoPlayer').src = videoUrl;
@@ -719,7 +760,7 @@ $('generateBatchBtn').addEventListener('click', () => busy($('generateBatchBtn')
   const niche = $('batchNiche').value.trim();
   if (!niche) return say('ideasMsg', 'Écris d’abord ton thème.', 'error');
   try {
-    const { ideas } = await callFunction('generate', { kind: 'ideas', niche, market: $('market').value, geminiKey: getKey('key_gemini') });
+    const { ideas } = await callFunction('generate', { kind: 'ideas', niche, guide: writingGuide(), market: $('market').value, geminiKey: getKey('key_gemini') });
     const start = Date.parse(`${$('batchStartDate').value}T00:00:00Z`);
     calendar = ideas.slice(0, 10).map((title, i) => ({ date: new Date(start + i * 86400000).toISOString().slice(0, 10), title }));
     renderCalendar();
@@ -841,8 +882,12 @@ else {
       supabase, userId: user.id, toast, switchTab, loadStats,
       data: () => ({ projects, activity, dubs, goal: weeklyGoal, free: !isPaid(), trials: 3 - profile.free_generations_used }),
       setGoal: (n) => { weeklyGoal = n; },
+      changed: renderAdapt,
     });
   } catch (e) { console.error(e); }
+  try { brand = await (await import('./brand.js')).initBrand({ supabase, userId: user.id, toast, changed: updateVideoCard }); } catch (e) { console.error(e); }
+  renderAdapt();
+  updateVideoCard();
   switchTab(projects.length ? 'dashboard' : 'studio');
   loadVoices();
 
